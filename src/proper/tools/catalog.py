@@ -15,6 +15,7 @@ def setup(app):
     }
 
     TEMPLATE_GLOBALS: dict[str, t.Any] = {
+        "app": app,
         "current": current,
         "url_for": app.url_for,
         "url_is": app.url_is,
@@ -39,7 +40,8 @@ def setup(app):
         filters=TEMPLATE_FILTERS,
         tags={**TURBO_TAGS, **(app.config.get("TEMPLATE_TAGS") or {})},
         # The same route and arguments give the same URL while the app
-        # runs: the views compute each one once
+        # runs: the views compute each one once. Not with DEBUG
+        # (`auto_reload`), where the URL of an asset changes when it is edited
         pure=("url_for",),
         **TEMPLATE_GLOBALS,
     )

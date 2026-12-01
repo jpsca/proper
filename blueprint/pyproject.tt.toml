@@ -30,6 +30,7 @@ proper = "[[ app_name ]].cli:run"
 
 [dependency-groups]
 dev = [
+	"pytailwindcss",
   "inotify;sys_platform=='linux'",
   "ipdb",
   "ruff",

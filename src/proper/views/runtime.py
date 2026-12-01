@@ -222,6 +222,16 @@ _SIMPLE = frozenset({str, int, type(None)})
 MAX_PURE = 4096
 
 
+class NoMemory(dict):
+    """The results of a module whose catalog has `auto_reload`: it keeps
+    none, so each call is made again."""
+
+    __slots__ = ()
+
+    def __setitem__(self, key: t.Any, value: t.Any) -> None:
+        pass
+
+
 def pure_set(cache: dict, site: int, value: t.Any) -> t.Any:
     """Remember the result of a call with constant arguments."""
     cache[site] = value

@@ -1,101 +1,102 @@
 @layer components {
-  ::placeholder {
-    color: var(--color-gray-light);
-  }
-
-  label, .field-error {
-    display: flex;
-    gap: 0.4ch;
-    align-items: center;
-    font-size: .875rem;
-    line-height: 1.5;
-  }
-  label {
-    font-weight: 500;
-  }
-  .field {
-    margin-bottom: 0.5ch;
-  }
-  .field-error {
-    margin-top: 0.5ch;
-    color: var(--color-negative);
-  }
-
-  input:not([type="hidden"],[type="checkbox"],[type="radio"],[type="file"],[type="range"],[type="color"]),
-  textarea,
-  select {
-    border: var(--border);
-    background: var(--color-canvas);
-    border-radius: var(--border-radius);
-    width: 100%;
-    padding: 0.9ch 1ch;
-    margin-top: 0.5ch;
-    font-size: 0.975rem;
-    line-height: 1;
-  }
-  textarea, select {
-    line-height: 1.5;
-  }
-
-  .input-group {
-    display: flex;
-    align-items: center;
-    padding: 0;
-    background: var(--color-canvas);
-    border-radius: var(--border-radius);
-    margin-top: 0.5ch;
-    width: 100%;
-
-    &:focus-within {
-      outline: var(--focus-ring);
-    }
-    &:where([data-disabled]) {
-      cursor: not-allowed;
-      opacity: 0.5;
-      pointer-events: none;
+  @layer defaults {
+    ::placeholder {
+      color: light-dark(var(--color-zinc-400), var(--color-zinc-500));
     }
 
-    input, input:focus, input:focus-within {
-      outline: none;
-      margin: 0;
+    label, .field-error {
+      display: flex;
+      gap: var(--spacing);
+      align-items: center;
+      font-size: var(--text-sm);
+      line-height: var(--leading-normal);
     }
-    &:has(.leading) input {
-      border-left: none;
-      border-top-left-radius: 0;
-      border-bottom-left-radius: 0;
+    label {
+      font-weight: var(--font-weight-medium);
     }
-    &:has(.trailing) input {
-      border-right: none;
-      border-top-right-radius: 0;
-      border-bottom-right-radius: 0;
+    .field {
+      margin-bottom: var(--spacing);
+    }
+    .field-error {
+      margin-top: var(--spacing);
+      color: light-dark(var(--color-red-600), var(--color-red-400));
     }
 
-    .leading, .trailing {
+    input:not([type="hidden"],[type="checkbox"],[type="radio"],[type="file"],[type="range"],[type="color"]),
+    textarea,
+    select {
+      border: 1px solid light-dark(var(--color-zinc-300), var(--color-zinc-600));
+      background: light-dark(var(--color-white), var(--color-zinc-900));
+      border-radius: var(--radius-sm);
+      width: 100%;
+      padding: calc(var(--spacing) * 2);
+      margin-top: var(--spacing);
+      font-size: var(--text-base);
+      line-height: 1;
+    }
+    textarea, select {
+      line-height: var(--leading-normal);
+    }
+
+    .input-group {
       display: flex;
       align-items: center;
-      margin: 0;
-      align-self: stretch;
-      box-shadow: none;
+      padding: 0;
+      background: light-dark(var(--color-white), var(--color-zinc-900));
+      border-radius: var(--radius-sm);
+      margin-top: var(--spacing);
+      width: 100%;
 
-      &:is(span) {
-        border: var(--border);
+      &:focus-within {
+        outline: 3px solid color-mix(in oklch, var(--color-blue-600) 50%, transparent);
+      }
+      &:where([data-disabled]) {
+        cursor: not-allowed;
+        opacity: 0.5;
+        pointer-events: none;
+      }
+
+      input, input:focus, input:focus-within {
+        outline: none;
+        margin: 0;
+      }
+      &:has(.leading) input {
+        border-left: none;
+        border-top-left-radius: 0;
+        border-bottom-left-radius: 0;
+      }
+      &:has(.trailing) input {
+        border-right: none;
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+      }
+
+      .leading, .trailing {
+        display: flex;
+        align-items: center;
+        margin: 0;
+        align-self: stretch;
+        box-shadow: none;
+
+        &:is(span) {
+          border: 1px solid light-dark(var(--color-zinc-300), var(--color-zinc-600));
+        }
+      }
+      .leading {
+        border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+      }
+      .trailing {
+        border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
       }
     }
-    .leading {
-      border-radius: var(--border-radius) 0 0 var(--border-radius);
-    }
-    .trailing {
-      border-radius: 0 var(--border-radius) var(--border-radius) 0;
-    }
-  }
 
-  .form-group {
-    margin-top: 2ch;
-    padding-top: 2ch;
-    border-top: 1px solid var(--color-gray-lighter);
-    display: flex;
-    align-items: center;
-    gap: 2ch;
+    .form-group {
+      margin-top: calc(var(--spacing) * 4);
+      padding-top: calc(var(--spacing) * 4);
+      border-top: 1px solid light-dark(var(--color-zinc-200), var(--color-zinc-700));
+      display: flex;
+      align-items: center;
+      gap: calc(var(--spacing) * 4);
+    }
   }
 }
-

@@ -183,7 +183,8 @@ class BaseRouter:
 
     def url_for(
         self,
-        name: str,
+        _name: str,
+        /,
         object: t.Any = None,
         *,
         _anchor: str = "",
@@ -230,7 +231,7 @@ class BaseRouter:
         those segments, so the URL would lead to another page.
 
         Arguments:
-            name:
+            _name:
                 The name of the route to build the URL for. This is usually the
                 qualified name of the `to` method minus the "Controller" suffix,
                 eg: `Page.show`, but it can be any unique string if you set the
@@ -261,13 +262,13 @@ class BaseRouter:
                 These take precedence over the attributes of the given object.
 
         """
-        if name.startswith("/"):
-            return name
+        if _name.startswith("/"):
+            return _name
 
-        name = name.removesuffix("Controller")
-        route = self._routes_by_name.get(name)
+        _name = _name.removesuffix("Controller")
+        route = self._routes_by_name.get(_name)
         if not route:
-            raise RouteNotFound(name)
+            raise RouteNotFound(_name)
 
         if object is not None:
             if route.to:
@@ -316,7 +317,8 @@ class BaseRouter:
 
     def url_is(
         self,
-        name: str,
+        _name: str,
+        /,
         object: t.Any = None,
         *,
         curr_url: str = "",
@@ -366,12 +368,13 @@ class BaseRouter:
                 leave it out or quote it first.
 
         """
-        control = _comparable_path(self.url_for(name, object, **kw))
+        control = _comparable_path(self.url_for(_name, object, **kw))
         return _current_path(curr_url) == control
 
     def url_startswith(
         self,
-        name: str,
+        _name: str,
+        /,
         object: t.Any = None,
         *,
         curr_url: str = "",
@@ -397,7 +400,7 @@ class BaseRouter:
         ```
 
         """
-        control = _comparable_path(self.url_for(name, object, **kw))
+        control = _comparable_path(self.url_for(_name, object, **kw))
         curr = _current_path(curr_url)
 
         if curr == control:

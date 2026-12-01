@@ -37,7 +37,7 @@ from markupsafe import Markup
 
 from . import environment
 from .debug import rewrite_traceback
-from .runtime import merge_attrs
+from .runtime import NoMemory, merge_attrs
 
 
 __all__ = [
@@ -363,6 +363,8 @@ class Catalog:
                 (up to `runtime.MAX_PURE` results per module), and the
                 result is remembered by the module. With an argument of
                 another type (an object, a bool), it is called each time.
+                With `auto_reload` nothing is remembered: every call is
+                made.
             **template_globals:
                 Variables available to every component, through `_globals`.
                 `catalog.globals` can be changed later.
@@ -627,7 +629,7 @@ class Catalog:
             if result.returncode != 0:
                 raise CompileError(self._errors(result).replace(str(jx), "<string>"))
             py = module_path(out / output_names([src, *self.folders])[0] / jx.name)
-            module = self._exec(py)
+            module = self._forgetful(self._exec(py))
             if self._tracer is not None:
                 trace_module(module, self._tracer)
             co = Component(f"<string {key}>", py, module, py.stat().st_mtime_ns)
@@ -725,7 +727,7 @@ class Catalog:
             self._compile_for(relpath, py)
 
         mtime = py.stat().st_mtime_ns
-        module = self._exec(py)
+        module = self._forgetful(self._exec(py))
         # a module shipped without its `.jx` must still fit this catalog
         reason = self._incompatible(module)
         if reason:
@@ -733,6 +735,14 @@ class Catalog:
         if self._tracer is not None:
             trace_module(module, self._tracer)
         return Component(relpath, py, module, mtime)
+
+    def _forgetful(self, module: types.ModuleType) -> types.ModuleType:
+        """With `auto_reload`, the module doesn't remember the results of
+        the pure globals: what they depend on can change while it is used.
+        The compiled code is the same in both modes."""
+        if self.auto_reload and "_P" in module.__dict__:
+            module._P = NoMemory()  # type: ignore
+        return module
 
     def _incompatible(self, module: types.ModuleType) -> "str | None":
         if getattr(module, "VIEWS_FORMAT", None) != MODULE_FORMAT:

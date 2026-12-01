@@ -47,7 +47,7 @@ myapp/views/
 └── nav.jx              # Site navigation (empty placeholder)
 ```
 
-Templates live in the `views/` folder. The catalog is configured automatically at startup with `auto_reload` enabled in debug mode; the compiled modules go to `_compiled/views/`. `url_for` is registered as a pure global: a call with the same literal arguments is computed once per call site and remembered while the app runs.
+Templates live in the `views/` folder. The catalog is configured automatically at startup with `auto_reload` enabled in debug mode; the compiled modules go to `_compiled/views/`. `url_for` is registered as a pure global: a call with the same literal arguments is computed once per call site and remembered while the app runs. Not in debug mode: there every call is made, so the URL of an asset follows its edits. The compiled views are the same in both.
 
 ### Component basics
 

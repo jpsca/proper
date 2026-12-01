@@ -29,9 +29,9 @@ def write(folder, files):
         p.write_text(source, encoding="utf-8")
 
 
-def catalog(tmp_path, files, *, pure=("u",), **globals_):
+def catalog(tmp_path, files, *, pure=("u",), auto_reload=False, **globals_):
     write(tmp_path, files)
-    return Catalog(tmp_path, compiler=BIN, pure=pure, **globals_)
+    return Catalog(tmp_path, compiler=BIN, pure=pure, auto_reload=auto_reload, **globals_)
 
 
 def test_a_call_with_constant_arguments_is_made_once(tmp_path):
@@ -136,11 +136,43 @@ def test_without_pure_globals_nothing_is_cached(tmp_path):
     assert "_P[" not in (tmp_path / "a.py").read_text()
 
 
+def test_with_auto_reload_nothing_is_remembered(tmp_path):
+    u = Counter()
+    cat = catalog(
+        tmp_path,
+        {"a.jx": "{{ u('a') }}{% for n in ns %}{{ u('b', id=n) }}{% endfor %}"},
+        auto_reload=True,
+        u=u,
+    )
+    cat.render("a.jx", globals={"ns": [1, 1]})
+    cat.render("a.jx", globals={"ns": [1, 1]})
+    assert u.calls == 6
+
+
+def test_with_auto_reload_a_string_remembers_nothing(tmp_path):
+    u = Counter()
+    cat = Catalog(tmp_path, compiler=BIN, pure=("u",), u=u)
+    cat.render_string("{{ u('a') }}")
+    cat.render_string("{{ u('a') }}")
+    assert u.calls == 2
+
+
+def test_the_compiled_module_is_the_same_with_auto_reload(tmp_path):
+    u = Counter()
+    cat = catalog(tmp_path, {"a.jx": "{{ u('a') }}"}, auto_reload=True, u=u)
+    cat.render("a.jx")
+    compiled = (tmp_path / "a.py").read_text()
+    stamp = (tmp_path / "a.py").stat().st_mtime_ns
+    catalog(tmp_path, {}, u=u).render("a.jx")
+    assert (tmp_path / "a.py").read_text() == compiled
+    assert (tmp_path / "a.py").stat().st_mtime_ns == stamp
+
+
 def test_each_catalog_has_its_own_results(tmp_path):
     write(tmp_path, {"a.jx": "{{ u('a') }}"})
     one, two = Counter(), Counter()
-    Catalog(tmp_path, compiler=BIN, pure=("u",), u=one).render("a.jx")
-    assert Catalog(tmp_path, compiler=BIN, pure=("u",), u=two).render("a.jx") == "/a?"
+    Catalog(tmp_path, compiler=BIN, pure=("u",), auto_reload=False, u=one).render("a.jx")
+    assert Catalog(tmp_path, compiler=BIN, pure=("u",), auto_reload=False, u=two).render("a.jx") == "/a?"
     assert (one.calls, two.calls) == (1, 1)
 
 

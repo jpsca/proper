@@ -233,7 +233,8 @@ class App(AppWsgi):
 
     def url_for(
         self,
-        name: str,
+        _name: str,
+        /,
         object: t.Any = None,
         *,
         _anchor: str = "",
@@ -241,19 +242,31 @@ class App(AppWsgi):
         **kw,
     ) -> str:
         """Proxy for `self.router.url_for()`."""
-        return self.router.url_for(name, object, _anchor=_anchor, _full=_full, **kw)
+        return self.router.url_for(_name, object, _anchor=_anchor, _full=_full, **kw)
 
     def url_is(
-        self, name: str, object: t.Any = None, *, curr_url: str = "", **kw
+        self,
+        _name: str,
+        /,
+        object: t.Any = None,
+        *,
+        curr_url: str = "",
+        **kw,
     ) -> bool:
         """Proxy for `self.router.url_is()`."""
-        return self.router.url_is(name, object, curr_url=curr_url, **kw)
+        return self.router.url_is(_name, object, curr_url=curr_url, **kw)
 
     def url_startswith(
-        self, name: str, object: t.Any = None, *, curr_url: str = "", **kw
+        self,
+        _name: str,
+        /,
+        object: t.Any = None,
+        *,
+        curr_url: str = "",
+        **kw,
     ) -> bool:
         """Proxy for `self.router.url_startswith()`."""
-        return self.router.url_startswith(name, object, curr_url=curr_url, **kw)
+        return self.router.url_startswith(_name, object, curr_url=curr_url, **kw)
 
     def dumps(self, obj: t.Any, salt: str | None = None, *, timed: bool = True) -> str:
         """Returns a signed string serialized with the internal
@@ -272,9 +285,11 @@ class App(AppWsgi):
         the native code (`proper._native`), the rest.
         """
         payload = to_json(obj).encode()
-        return self._signing(salt).sign_json(
-            payload, int(time.time()) if timed else None
-        ).decode()
+        return (
+            self._signing(salt)
+            .sign_json(payload, int(time.time()) if timed else None)
+            .decode()
+        )
 
     def loads(
         self,
@@ -330,7 +345,10 @@ class App(AppWsgi):
         signing = self._signings.get(salt)
         if signing is None:
             signing = self._signings[salt] = _native.Signing(
-                [key.encode() if isinstance(key, str) else key for key in self.config.SECRET_KEYS],
+                [
+                    key.encode() if isinstance(key, str) else key
+                    for key in self.config.SECRET_KEYS
+                ],
                 (self._namespace if salt is None else salt).encode(),
             )
         return signing
@@ -631,4 +649,3 @@ class App(AppWsgi):
 
     def _dbs_rollback(self) -> None:
         self._dbs_op("rollback")
-

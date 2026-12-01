@@ -10,6 +10,20 @@ All notable changes to Proper are documented in this file.
   that slot, to leave out the markup around an empty one:
   `{% if slot_filled("title") %}<h2>{% slot title %}{% endslot %}</h2>{% endif %}`.
 
+### Fixed
+
+- With `DEBUG`, the views no longer remember the result of `url_for`. A
+  page kept the first URL of an asset while the app ran, so an edited CSS
+  or JS file was still linked with its old fingerprint, and the browser
+  used its cached copy. Outside of `DEBUG` nothing changes, and the
+  compiled views are the same in both: a `Catalog` with `auto_reload`
+  doesn't remember the results of its `pure` globals.
+
+### Changed
+
+- Renamed the first argument of `url_for`, `url_is`, and `url_startswith` from `"name"` to `"_name"` and switched it to position-only, to avoid conflicts with user arguments.
+
+
 ## 0.53.0
 
 ### Changed

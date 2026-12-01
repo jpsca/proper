@@ -1,3 +1,5 @@
+{#css css/alerts.css #}
+
 {% set flashes = current.request.flashes %}
 
 {%- if flashes %}
