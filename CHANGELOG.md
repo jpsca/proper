@@ -2,6 +2,14 @@
 
 All notable changes to Proper are documented in this file.
 
+## Unreleased
+
+### Added
+
+- `slot_filled("name")` in a Jx component tells whether the caller filled
+  that slot, to leave out the markup around an empty one:
+  `{% if slot_filled("title") %}<h2>{% slot title %}{% endslot %}</h2>{% endif %}`.
+
 ## 0.53.0
 
 ### Changed

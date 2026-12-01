@@ -10,6 +10,7 @@
     attrs) are emitted as they are;
   - `loop` becomes the Python variable of the innermost for loop;
   - a short list of Python builtins passes through;
+  - `slot_filled("name")` asks the component whether that slot was filled;
   - any other name is a global: `_globals["name"]`.
   Constructs that need to know what their operand is (`x | default`,
   `x is defined`, `attrs.x`, `{% call f(a) %}`) look at its node. *)
@@ -151,6 +152,8 @@ type
     function IsGlobal(E: TExpr): Boolean;
     function IsPureCall(E: TExpr): Boolean;
     function GenPureCall(E: TExpr): string;
+    function IsSlotFilled(E: TExpr): Boolean;
+    function GenSlotFilled(E: TExpr): string;
   public
     UsesLoop: Boolean;
     (* the expression calls a filter / a test looked up by name *)
@@ -1038,6 +1041,21 @@ begin
   Result := '_pure(_P, ' + Site + ', ' + Gen(E.Items[0]) + ', (' + Names + ')' + Values + ')';
 end;
 
+(* A call of `slot_filled`, unless the template bound that name itself *)
+function TExprTranslator.IsSlotFilled(E: TExpr): Boolean;
+begin
+  Result := IsGlobal(E.Items[0]) and (E.Items[0].Value = 'slot_filled');
+end;
+
+(* `slot_filled("title")`: the component was called with a
+   `{% fill title %}`, the same check `{% slot title %}` makes. *)
+function TExprTranslator.GenSlotFilled(E: TExpr): string;
+begin
+  if (Length(E.Args) <> 1) or (E.Args[0].Kind <> akPositional) then
+    Fail(E.Items[0].Pos, '`slot_filled` takes the name of one slot: `slot_filled("title")`');
+  Result := '(' + Gen(E.Args[0].Value) + ' in _fills)';
+end;
+
 (* The arguments of a call as Python. Keyword arguments named like a Python
    keyword (`class=`) travel in a `**{...}`. *)
 function TExprTranslator.GenArgs(E: TExpr): string;
@@ -1226,7 +1244,9 @@ begin
         Result := Result + ']';
       end;
     ekCall:
-      if IsPureCall(E) then
+      if IsSlotFilled(E) then
+        Result := GenSlotFilled(E)
+      else if IsPureCall(E) then
         Result := GenPureCall(E)
       else
         Result := Gen(E.Items[0]) + '(' + GenArgs(E) + ')';

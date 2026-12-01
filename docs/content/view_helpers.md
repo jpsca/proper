@@ -10,6 +10,8 @@ This page lists the view helpers available in your views. The [full API Document
 
 These are the ones **added by Proper**. The [builtin filters of Jinja](https://jinja.palletsprojects.com/en/stable/templates/#builtin-filters){target="_blank"} are available too, except `xmlattr`, `pprint` and `urlize`.
 
+You can also call these Python builtins in your views: `range`, `dict`, `list`, `tuple`, `set`, `len`, `min`, `max`, `sum`, `abs`, `round`, `str`, `int`, `float`, `bool`, `zip`, `enumerate`, `sorted`, `reversed`, `isinstance`, `getattr`, `hasattr` and `print`. For example, `{{ len(items) }}` or `{% for i in range(3) %}`.
+
 The formatting helpers (`format_*` and `truncate`) _can_ be also used in your views with the pipe operator. For example, `{{value|format_date(args)}}` instead of `{{format_date(value, args)}}`.
 
 ---

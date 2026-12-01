@@ -1,7 +1,7 @@
 ---
 title: Jx Components
 description: Component template system — syntax, imports, props, content and slots, attrs, component assets, SVG icons
-last_verified: 2026-11-22
+last_verified: 2026-11-30
 sources:
   - src/proper/views
 ---
@@ -14,7 +14,7 @@ Jx is a component-based template system with Jinja's syntax. Components are `.jx
 **Not available:** `include`, `extends`, `block` (use components and layouts), `with`, `call`, block `set`, `namespace()`, imports with a `@prefix/`, Jinja extensions.
 
 **Escaping:** `{{ }}` escapes in `.jx`, `.html.jx` and `.xml.jx` files, unless the value is markup (a component's output, `attrs.render()`, form fields, `| safe`). Other files (`.txt.jx`, `.json.jx`) render values as they are.
-**Names:** a name that is not an argument, a `set` variable, a loop variable or a global is a `KeyError` (with a note saying where it was looked for), except in `| default(...)` and `is defined`. Arguments that the `{#def}` doesn't declare are only in `attrs`. A `set` of a new name inside a `for` is not visible after the loop; a `set` of a name that already exists changes it (there is no loop scope, unlike Jinja). Inside a `{% fill %}`, a macro or a block tag's body, a `set` never changes the outer value.
+**Names:** a name that is not an argument, a `set` variable, a loop variable or a global is a `KeyError` (with a note saying where it was looked for), except in `| default(...)` and `is defined`. These Python builtins need no global: `range`, `dict`, `list`, `tuple`, `set`, `len`, `min`, `max`, `sum`, `abs`, `round`, `str`, `int`, `float`, `bool`, `zip`, `enumerate`, `sorted`, `reversed`, `isinstance`, `getattr`, `hasattr`, `print`; an argument or a `set` variable with one of those names replaces it, a global doesn't. Arguments that the `{#def}` doesn't declare are only in `attrs`. A `set` of a new name inside a `for` is not visible after the loop; a `set` of a name that already exists changes it (there is no loop scope, unlike Jinja). Inside a `{% fill %}`, a macro or a block tag's body, a `set` never changes the outer value.
 
 Component JavaScript is a Stimulus controller declared with `{#js #}`, never inline vanilla JavaScript: see [frontend.md, Stimulus](frontend.md#stimulus). The standalone `jx` skill, when installed, has UI component patterns (buttons, modals, dropdowns); its library mechanics (`jx.Catalog`) are the standalone package's, while a Proper app uses `app.catalog` ([reference/jx_catalog.md](reference/jx_catalog.md)).
 
@@ -262,6 +262,20 @@ For multiple content areas, define slots with `{% slot %}` and fill them with `{
 ```
 
 Unfilled slots use their default content.
+
+`slot_filled("name")` tells a component whether the caller filled a slot, to leave out the markup around an empty one:
+
+```html+jinja
+{% if slot_filled("footer") %}
+  <div class="modal-footer">{% slot footer %}{% endslot %}</div>
+{% endif %}
+```
+
+- The name is any expression: `slot_filled(kind)`.
+- A `{% fill footer %}{% endfill %}` with nothing in it counts as filled.
+- Inside a `{% fill %}` or a macro, it is about the slots of the component the code is written in.
+- It is part of the syntax, not a global: it has to be called, with one positional argument (anything else is a compile error), and a name the template binds itself (`{% set slot_filled = ... %}`, a prop) replaces it.
+- For the content there is no need: `{% if content %}`.
 
 ### When to Use What
 

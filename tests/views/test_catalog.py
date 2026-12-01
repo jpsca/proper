@@ -87,6 +87,52 @@ def test_render_by_name(components):
     assert "<i>1</i><i>2</i>" in html
 
 
+def test_slot_filled(tmp_path):
+    write(tmp_path, {
+        "card.jx": """{# def kind="title" #}
+<div>
+{%- if slot_filled("title") %}<h1>{% slot title %}{% endslot %}</h1>{% endif -%}
+{%- if not slot_filled("footer") %}<hr>{% endif -%}
+{%- if slot_filled(kind) %}<i>{{ kind }}</i>{% endif -%}
+<p>{{ content }}</p></div>""",
+        "page.jx": """{# import "card.jx" as Card #}
+<Card>one</Card>
+<Card>{% fill title %}Hi{% endfill %}two</Card>
+<Card kind="footer">{% fill footer %}{% endfill %}three</Card>""",
+    })
+    result = run_jxc(tmp_path)
+    assert result.returncode == 0, result.stderr
+    html = Catalog(tmp_path).render("page.jx")
+    assert html.splitlines() == [
+        "<div><hr><p>one</p></div>",
+        "<div><h1>Hi</h1><hr><i>title</i><p>two</p></div>",
+        "<div><i>footer</i><p>three</p></div>",
+    ]
+    # rendered on its own, a component has no slot filled
+    assert Catalog(tmp_path).render("card.jx") == "<div><hr><p></p></div>"
+
+
+def test_slot_filled_in_a_fill_and_a_macro_is_about_the_component_they_are_in(tmp_path):
+    write(tmp_path, {
+        "box.jx": "[{% slot a %}{% endslot %}|{{ content }}]",
+        "panel.jx": """{# import "box.jx" as Box #}
+{%- macro mark() %}{{ "+" if slot_filled("a") else "-" }}{% endmacro -%}
+<Box>{% fill a %}{{ mark() }}{% endfill %}{{ slot_filled("a") }}</Box>""",
+        "page.jx": """{# import "panel.jx" as Panel #}
+<Panel /><Panel>{% fill a %}x{% endfill %}</Panel>""",
+    })
+    result = run_jxc(tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert Catalog(tmp_path).render("page.jx") == "[-|False][+|True]"
+
+
+def test_a_name_set_in_the_template_replaces_slot_filled(tmp_path):
+    write(tmp_path, {"a.jx": '{% set slot_filled = str %}{{ slot_filled("title") }}'})
+    result = run_jxc(tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert Catalog(tmp_path).render("a.jx") == "title"
+
+
 def test_render_name_without_extension_and_double_extension(components):
     catalog = Catalog(components)
     assert catalog.render("sitemap.xml", urls=["/a"]) == "<urlset><url>/a</url></urlset>"

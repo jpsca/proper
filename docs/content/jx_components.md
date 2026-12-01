@@ -504,6 +504,30 @@ A few rules:
 - Anything *not* inside a `{% fill %}` block goes into the implicit `content` slot.
 - A slot can declare default content between `{% slot %}` and `{% endslot %}`; that content renders when the caller doesn't supply a fill.
 
+### Checking if a Slot Was Filled
+
+Sometimes a slot sits inside markup that makes no sense when the slot is empty: a header bar with nothing in it, a footer that is only a border. Ask with `slot_filled("name")` and leave that markup out:
+
+```html+jinja
+<div class="card">
+  {% if slot_filled("title") %}
+    <h2 class="card-title">{% slot title %}{% endslot %}</h2>
+  {% endif %}
+  {{ content }}
+</div>
+```
+
+```html+jinja
+<Card>Only a body: no h2 is rendered.</Card>
+
+<Card>
+  {% fill title %}Invoice{% endfill %}
+  A body with a title above it.
+</Card>
+```
+
+`slot_filled` is true when the caller wrote a `{% fill %}` for that slot, even an empty one. For the implicit `content` slot, test the variable: `{% if content %}`.
+
 ### Slots vs Props
 
 Both pass data into a component. The line between them is roughly:
