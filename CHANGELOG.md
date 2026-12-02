@@ -2,13 +2,32 @@
 
 All notable changes to Proper are documented in this file.
 
-## Unreleased
+## 0.54.0
 
 ### Added
 
 - `slot_filled("name")` in a Jx component tells whether the caller filled
   that slot, to leave out the markup around an empty one:
   `{% if slot_filled("title") %}<h2>{% slot title %}{% endslot %}</h2>{% endif %}`.
+- New filters for Jx components:
+
+  | Filter              | What it does                                         |
+  | ------------------- | ---------------------------------------------------- |
+  | `x \| enumerate`    | Pairs of `(index, item)`. `enumerate(1)` starts at 1 |
+  | `n \| range`        | The numbers from 0 to `n - 1`. `a \| range(b)` goes from `a` to `b - 1` |
+  | `a \| zip(b)`       | Pairs of `(item of a, item of b)`                    |
+  | `x \| s`            | Short for `x \| safe`, like `e` is for `escape`      |
+- New apps are set up for Tailwind CSS, without Node: `uv run tailwind.py`
+  builds `assets/css/application.css` from `assets/css/_input.css`, and
+  keeps it up to date while you edit your components. Like `workers.py`,
+  you run it in its own terminal.
+- The `attr` filter takes a list of objects or dicts (or anything else you
+  can loop over, like a query) and returns a list with the value of each
+  one: `items | attr("name", default="?")`. It also reads the keys of a
+  dict and follows dots: `user | attr("address.city")`.
+- The `map` filter takes, instead of the name of a filter, a function (or
+  anything else you can call) that the component has, as a global or as
+  one of its arguments: `prices | map(format_price)`.
 
 ### Fixed
 
@@ -20,6 +39,77 @@ All notable changes to Proper are documented in this file.
   doesn't remember the results of its `pure` globals.
 
 ### Changed
+
+- The `map` filter no longer gets attributes: it only applies a filter to
+  each item. `items | map(attribute="name")` is now a `TypeError`; write
+  `items | attr("name")`, which also takes `default=`.
+- Jx components no longer have Jinja's tests (`x is odd`, `x is defined`,
+  `x is divisibleby 3`). `is` and `is not` are now the ones of Python:
+  `x is none` and `x is not none` work as before, and `a is b` tells
+  whether both are the same object. Write the other tests as Python:
+
+  | Before                           | Now                              |
+  | -------------------------------- | -------------------------------- |
+  | `x is defined`, `x is undefined` | `is_defined(x)`, `not is_defined(x)` |
+  | `x is odd`, `x is even`          | `x % 2 == 1`, `x % 2 == 0`       |
+  | `x is divisibleby 3`             | `x % 3 == 0`                     |
+  | `x is sameas y`                  | `x is y`                         |
+  | `x is eq y`, `x is gt y`, ...    | `x == y`, `x > y`, ...           |
+  | `x is in items`                  | `x in items`                     |
+  | `x is true`, `x is false`        | the same                         |
+
+  `is_defined(x)` is new: it tells whether a variable, an attribute
+  (`is_defined(user.avatar)`) or an item (`is_defined(data["key"])`)
+  exists, without an error if it doesn't. A test left in a component
+  fails: when it compiles (`x is divisibleby 3`) or when it renders
+  (`x is odd`, because `odd` is read as a variable). `x is 3` and
+  `x is "a"` are compile errors: compare with `==`.
+- `Catalog` no longer takes `tests=`, and `add_tests()` is gone, with
+  the `proper.views.tests` module. Make the function a global instead:
+  `app.catalog.globals["is_short"] = is_short`, then
+  `{% if is_short(word) %}`. Note that `Catalog(folder, tests={...})`
+  is not an error: it sets a global named `tests`.
+- Some filters of Jx components were renamed, to match the names of
+  Python:
+
+  | Before                      | Now         |
+  | --------------------------- | ----------- |
+  | `x \| length`, `x \| count` | `x \| len`  |
+  | `x \| string`               | `x \| str`  |
+
+- Some filters of Jx components were removed. A removed filter left in a
+  component fails when it renders, with a `KeyError` of its name:
+
+  | Removed                          | Write instead                              |
+  | -------------------------------- | ------------------------------------------ |
+  | `x \| d("-")`                    | `x \| default("-")`                        |
+  | `x \| items`                     | `x.items()`                                |
+  | `x \| center(80)`                | `x.center(80)`                             |
+  | `"%s: %d" \| format(a, b)`       | `{}: {}".format(a, b)`                     |
+  | `x \| filesizeformat`            | `x \| format_size`                         |
+  | `select`, `reject`, `selectattr`, `rejectattr` | an `{% if %}` inside the loop, or filter the list in the controller |
+- In a Jx component, `range` and `pow` are the only functions of Python
+  that work without being a global (`pow` is new). The others that did are now names like any
+  other, and fail with a `KeyError` when the component renders. Use a
+  filter, or add the function to the globals
+  (`app.catalog.globals["sorted"] = sorted`):
+
+  | Before                              | Now                                  |
+  | ----------------------------------- | ------------------------------------ |
+  | `len(x)`, `abs(x)`, `round(x, 2)`   | `x \| len`, `x \| abs`, `x \| round(2)` |
+  | `min(x)`, `max(x)`, `sum(x)`        | `x \| min`, `x \| max`, `x \| sum`    |
+  | `str(x)`, `int(x)`, `float(x)`      | `x \| str`, `x \| int`, `x \| float`  |
+  | `list(x)`                           | `x \| list`                          |
+  | `sorted(x)`, `reversed(x)`          | `x \| sort`, `x \| reverse`           |
+  | `enumerate(x)`, `zip(a, b)`         | `x \| enumerate`, `a \| zip(b)`       |
+  | `getattr(x, "name")`                | `x \| attr("name")`                   |
+  | `dict`, `tuple`, `set`, `bool`, `isinstance`, `hasattr`, `print` | no filter: add them to the globals |
+- The default value of an argument of a Jx component (`{# def n=... #}`)
+  can only call `range` and `pow`. `len`, `max`, `min` and `sum` are no
+  longer accepted there: `{# def n=len(items) #}` is a compile error
+  ("Use of len not allowed in the default value").
+- The compiled views changed format (13): they are compiled again at
+  startup, or with `proper jx compile`.
 
 - Renamed the first argument of `url_for`, `url_is`, and `url_startswith` from `"name"` to `"_name"` and switched it to position-only, to avoid conflicts with user arguments.
 

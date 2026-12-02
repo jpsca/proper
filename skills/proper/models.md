@@ -1,7 +1,7 @@
 ---
 title: Models
 description: Peewee ORM models: defining, field types, relationships, querying, Meta options, custom methods, BaseModel
-last_verified: 2026-11-22
+last_verified: 2026-11-30
 sources:
   - src/proper/models
   - src/proper/_blueprints/model

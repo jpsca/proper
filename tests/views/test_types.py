@@ -1,6 +1,6 @@
 """
-The types in `{# def #}`: builtin types are checked on each render, as Jx
-does (the base type of a generic, the default values too); other
+The types in `{# def #}`: builtin types are checked on each render
+(the base type of a generic, the default values too); other
 annotations are kept in the signature, not evaluated. Defaults that are not
 literals are evaluated on each render, so a list is never shared.
 """
@@ -17,46 +17,44 @@ DEF = "{# def label: str, n: int = 1, tags: list[str] = [], user: User = None, m
 BODY = "{{ label }}|{{ n }}|{{ tags | join(',') }}|{{ user }}|{{ maybe }}"
 
 
-def jx_error(project, name, **kwargs):
-    """The message of the `InvalidPropType` Jx raised (recorded)."""
-    error = project.jx_error()
-    assert error.name == "InvalidPropType", error.name
-    return str(error)
-
-
-@pytest.mark.parametrize("kwargs", [
-    {"label": "a"},
-    {"label": "a", "n": 2, "tags": ["x", "y"], "user": object, "maybe": None},
-    {"label": "a", "n": True},  # a bool is an int, for isinstance
-    {"label": "a", "maybe": 3},  # `str | None` is not checked
+@pytest.mark.parametrize("kwargs, expected, escaped", [
+    ({"label": "a"}, "a|1||None|None", None),
+    (
+        {"label": "a", "n": 2, "tags": ["x", "y"], "user": object, "maybe": None},
+        "a|2|x,y|<class 'object'>|None",
+        "a|2|x,y|&lt;class &#39;object&#39;&gt;|None",
+    ),
+    ({"label": "a", "n": True}, "a|True||None|None", None),  # a bool is an int, for isinstance
+    ({"label": "a", "maybe": 3}, "a|1||None|3", None),  # `str | None` is not checked
 ])
-def test_right_types_same_as_jx(project, kwargs):
+def test_right_types(project, kwargs, expected, escaped):
     project.write({"page.jx": DEF + BODY})
-    project.assert_same("page.jx", **kwargs)
+    html = project.render("page.jx", **kwargs)
+    assert html == (escaped if project.autoescape and escaped else expected)
 
 
-@pytest.mark.parametrize("kwargs", [
-    {"label": 1},
-    {"label": "a", "n": "2"},
-    {"label": "a", "tags": ("x",)},
+@pytest.mark.parametrize("kwargs, message", [
+    ({"label": 1}, "page.jx: `label` expected str, got int"),
+    ({"label": "a", "n": "2"}, "page.jx: `n` expected int, got str"),
+    ({"label": "a", "tags": ("x",)}, "page.jx: `tags` expected list, got tuple"),
 ])
-def test_wrong_types_same_message_as_jx(project, kwargs):
+def test_wrong_types(project, kwargs, message):
     project.write({"page.jx": DEF + BODY})
     assert project.compile().returncode == 0
     catalog = Catalog(project.mini, compiler=False, autoescape=project.autoescape)
     with pytest.raises(InvalidPropType) as info:
         catalog.render("page.jx", **kwargs)
-    assert str(info.value) == jx_error(project, "page.jx", **kwargs)
+    assert str(info.value) == message
     assert isinstance(info.value, TypeError)
 
 
 def test_the_default_is_checked_too(project):
-    """As in Jx: `x: str = None` fails when `x` is not given."""
+    """`x: str = None` fails when `x` is not given."""
     project.write({"page.jx": "{# def x: str = None #}{{ x }}"})
     assert project.compile().returncode == 0
     with pytest.raises(InvalidPropType) as info:
         Catalog(project.mini, compiler=False, autoescape=project.autoescape).render("page.jx")
-    assert str(info.value) == jx_error(project, "page.jx") == "page.jx: `x` expected str, got NoneType"
+    assert str(info.value) == "page.jx: `x` expected str, got NoneType"
 
 
 def test_checked_between_components(project):
@@ -64,21 +62,21 @@ def test_checked_between_components(project):
         "ui/card.jx": "{# def title: str, count: int = 0 #}<b>{{ title }} {{ count }}</b>",
         "page.jx": '{# import "ui/card.jx" as Card #}{# def v #}<Card title="t" count={{ v }} />',
     })
-    project.assert_same("page.jx", v=3)
+    assert project.render("page.jx", v=3) == "<b>t 3</b>"
     with pytest.raises(InvalidPropType, match=r"^ui/card.jx: `count` expected int, got str$"):
         Catalog(project.mini, compiler=False, autoescape=project.autoescape).render("page.jx", v="3")
 
 
 def test_mutable_defaults_are_new_on_each_render(project):
-    project.write({"page.jx": "{# def tags=[], opts={'a': 1} #}{% do tags.append(1) %}{% do opts.update(b=2) %}{{ tags | length }}{{ opts | length }}"})
+    project.write({"page.jx": "{# def tags=[], opts={'a': 1} #}{% do tags.append(1) %}{% do opts.update(b=2) %}{{ tags | len }}{{ opts | len }}"})
     assert project.compile().returncode == 0
     catalog = Catalog(project.mini, compiler=False, autoescape=project.autoescape)
     assert [catalog.render("page.jx") for _ in range(3)] == ["12"] * 3
 
 
 def test_expression_defaults(project):
-    project.write({"page.jx": "{# def n=len([1, 2]) + 1, s='a' 'b', f=1.5e2, neg=-1, t=true #}{{ n }} {{ s }} {{ f }} {{ neg }} {{ t }}"})
-    project.assert_same("page.jx")
+    project.write({"page.jx": "{# def n=pow(2, 1) + 1, s='a' 'b', f=1.5e2, neg=-1, t=true #}{{ n }} {{ s }} {{ f }} {{ neg }} {{ t }}"})
+    assert project.render("page.jx") == "3 ab 150.0 -1 True"
 
 
 def test_annotations_that_are_not_builtin_are_not_evaluated(tmp_path):

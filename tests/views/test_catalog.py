@@ -127,10 +127,46 @@ def test_slot_filled_in_a_fill_and_a_macro_is_about_the_component_they_are_in(tm
 
 
 def test_a_name_set_in_the_template_replaces_slot_filled(tmp_path):
-    write(tmp_path, {"a.jx": '{% set slot_filled = str %}{{ slot_filled("title") }}'})
+    write(tmp_path, {"a.jx": '{# def f #}{% set slot_filled = f %}{{ slot_filled("title") }}'})
     result = run_jxc(tmp_path)
     assert result.returncode == 0, result.stderr
-    assert Catalog(tmp_path).render("a.jx") == "title"
+    assert Catalog(tmp_path).render("a.jx", f=str) == "title"
+
+
+def test_is_defined(tmp_path):
+    write(tmp_path, {
+        "a.jx": """{# def user, data #}
+{{- is_defined(site) }} {{ is_defined(user) }} {{ is_defined(user.name) }} {{ is_defined(user.age) }}
+{{- " " }}{{ is_defined(data["k"]) }} {{ is_defined(data["z"]) }} {{ is_defined(data.k.upper()) }}
+{{- " " }}{% if not is_defined(site) %}no site{% endif %}""",
+    })
+    result = run_jxc(tmp_path)
+    assert result.returncode == 0, result.stderr
+    catalog = Catalog(tmp_path)
+    html = catalog.render("a.jx", user={"name": "ana"}, data={"k": "v"})
+    assert html == "False True True False True False True no site"
+    html = catalog.render("a.jx", globals={"site": None}, user={}, data={"k": "v"})
+    assert html.startswith("True True False")
+
+
+def test_a_name_set_in_the_template_replaces_is_defined(tmp_path):
+    write(tmp_path, {"a.jx": "{# def f #}{% set is_defined = f %}{{ is_defined(1) }}"})
+    result = run_jxc(tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert Catalog(tmp_path).render("a.jx", f=str) == "1"
+
+
+def test_is_compares_identity(tmp_path):
+    write(tmp_path, {
+        "a.jx": """{# def a, b, c #}
+{{- a is b }} {{ a is not b }} {{ a is c }} {{ c is none }} {{ c is not None }} {{ not a is b }}
+{{- " " }}{{ a is b is not c }} {{ a == b is not c }} {{ "y" if a is c else "n" }} {{ odd is a }}""",
+    })
+    result = run_jxc(tmp_path)
+    assert result.returncode == 0, result.stderr
+    item = [1]
+    html = Catalog(tmp_path).render("a.jx", globals={"odd": item}, a=item, b=item, c=None)
+    assert html == "True False False True False False True True n True"
 
 
 def test_render_name_without_extension_and_double_extension(components):
@@ -242,17 +278,20 @@ def test_auto_reload_off_keeps_the_loaded_module(tmp_path):
     assert catalog.render("a.jx") == "one"
 
 
-def test_same_html_as_jx_catalog(project):
-    """Render through both catalogs, assets included."""
+def test_render_with_assets(project):
+    """A page and its layout, assets included."""
     project.write({
         "layout.jx": '{# css "l.css" #}{# js "l.js" #}{# def title #}<head>{{ assets.render() }}</head><h1>{{ title }}</h1>{{ content }}',
         "page.jx": '{# import "layout.jx" as Layout #}{# css "p.css" #}{# def n #}<Layout title="T">{% for i in range(n) %}<b>{{ i }}</b>{% endfor %}</Layout>',
     })
     assert project.compile().returncode == 0
 
-    mini = Catalog(project.mini).render("page.jx", n=3)
-    jx = project.render_jx("page.jx", n=3)
-    assert collapse(mini) == collapse(jx)
+    html = Catalog(project.mini).render("page.jx", n=3)
+    assert html == (
+        '<head><link rel="stylesheet" href="p.css">\n'
+        '<link rel="stylesheet" href="l.css">\n'
+        '<script type="module" src="l.js"></script></head><h1>T</h1><b>0</b><b>1</b><b>2</b>'
+    )
 
 
 def test_a_broken_file_does_not_break_the_others(tmp_path):

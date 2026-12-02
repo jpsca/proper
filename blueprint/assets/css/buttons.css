@@ -1,0 +1,151 @@
+@layer components {
+  @layer defaults {
+    .btn {
+      --btn-fg: light-dark(var(--color-zinc-900), var(--color-zinc-200));
+      --btn-bg: light-dark(var(--color-zinc-200), var(--color-zinc-800));
+      --btn-shadow: var(--shadow-xs);
+
+      --btn-bg-hover: color-mix(in srgb, var(--btn-bg), var(--color-black) 8%);
+      --btn-bg-active: color-mix(in srgb, var(--btn-bg), var(--color-black) 8%);
+      --btn-border: color-mix(in srgb, currentColor, transparent 70%);;
+      --btn-border-hover: color-mix(in srgb, var(--btn-border), var(--color-black) 8%);
+      --btn-shadow-active: var(--inset-shadow-sm);
+    }
+    .btn {
+      align-items: center;
+      appearance: button;
+      background-color: var(--btn-bg);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--btn-border);
+      box-shadow: var(--btn-shadow);
+      box-sizing: border-box;
+      color: var(--btn-fg);
+      cursor: pointer;
+      display: inline-flex;
+      gap: calc(var(--spacing) * 1.5);
+      justify-content: center;
+      align-items: center;
+      font-size: var(--text-sm);
+      flex-shrink: 0;
+      flex-wrap: nowrap;
+      font-family: inherit;
+      font-weight: var(--font-weight-semibold);
+      justify-content: center;
+      line-height: 0.9;
+      min-inline-size: min-content;
+      overflow: hidden;
+      padding: calc(var(--spacing) * 2) calc(var(--spacing) * 2.5);
+      pointer-events: auto;
+      position: relative;
+      text-align: center;
+      text-decoration: none !important;
+      touch-action: manipulation;
+      user-select: none;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .btn:is(:hover,:focus-visible):not([disabled]) {
+      background-color: var(--btn-bg-hover, var(--btn-bg));
+      border-color: var(--btn-border-hover, var(--btn-border));
+      box-shadow: var(--btn-shadow-hover, var(--btn-shadow));
+      text-decoration: none;
+    }
+    .btn:is(:active,[data-active]):not([disabled]) {
+      background-color: var(--btn-bg-active, var(--btn-bg));
+      border-color: var(--btn-border-active, var(--btn-border));
+      box-shadow: var(--btn-shadow-active, var(--btn-shadow));
+      translate: 0 1px;
+      text-decoration: none;
+    }
+    .btn.btn--primary {
+      --btn-fg: light-dark(var(--color-blue-900), var(--color-blue-100));
+      --btn-bg: light-dark(var(--color-blue-200), var(--color-blue-900));
+    }
+    .btn.btn--danger {
+      --btn-fg: light-dark(var(--color-red-600), var(--color-red-200));
+      --btn-bg: light-dark(var(--color-red-200), var(--color-red-900));
+    }
+    .btn.btn--outline {
+      --btn-bg: transparent;
+    }
+    .btn.btn--link{
+      --btn-bg: transparent;
+      --btn-bg-hover: transparent;
+      --btn-bg-active: transparent;
+      --btn-shadow: none;
+      --btn-shadow-active: none;
+
+      border: 0;
+    }
+    .btn.btn--link:is(:hover,:focus-visible):not([disabled]),
+    .btn.btn--link:is(:active,[data-active]):not([disabled]) {
+      text-underline-offset: 3px;
+      text-decoration: underline !important;
+    }
+    .btn.btn--ghost {
+      --btn-bg: transparent;
+      border: 0;
+    }
+
+    .btn.btn--nobtn{
+      --btn-bg: transparent;
+      --btn-bg-hover: transparent;
+      --btn-bg-active: transparent;
+      --btn-shadow: none;
+      --btn-shadow-active: none;
+
+      border: 0;
+      color: inherit;
+      font-weight: inherit;
+      line-height: inherit;
+      /* `hidden` would cut what the content draws outside of itself, like
+         the ring of an avatar. */
+      overflow: visible;
+      padding: 0;
+    }
+    .btn.btn--nobtn:is(:active,[data-active]):not([disabled]) {
+      translate: 0;
+    }
+
+    .btn.btn-icon {
+      padding: calc(var(--spacing) * 1.5)
+    }
+    .btn svg {
+      pointer-events: none;
+      flex-shrink: 0;
+    }
+    .btn svg:not([class*=size-]) {
+      width: calc(var(--spacing) * 4);
+      height: calc(var(--spacing) * 4);
+    }
+
+    .btn[data-size="xs"] {
+      font-size: 0.625rem;
+      padding: calc(var(--spacing, 0.25rem) * 2);
+    }
+    .btn[data-size="xs"].btn-icon {
+      padding: calc(var(--spacing) * 1.5);
+    }
+    .btn[data-size="xs"] svg:not([class*=size-]) {
+      width: calc(var(--spacing) * 3);
+      height: calc(var(--spacing) * 3);
+    }
+
+    .btn[data-size="sm"] {
+      font-size: var(--font-size-xs, 0.75rem);
+    }
+    .btn[data-size="sm"] svg:not([class*=size-]) {
+      width: calc(var(--spacing) * 3.5);
+      height: calc(var(--spacing) * 3.5);
+    }
+
+    .btn[data-size="lg"] {
+      font-size: var(--font-size-base, 1rem);
+    }
+    .btn[data-size="lg"] svg:not([class*=size-]) {
+      width: calc(var(--spacing) * 4.5);
+      height: calc(var(--spacing) * 4.5);
+    }
+
+  } /* end defaults layer */
+}

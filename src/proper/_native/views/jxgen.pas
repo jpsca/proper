@@ -28,7 +28,6 @@ type
     FDoc: TDocument;
     FCounter: PInteger; (* shared by the module, so names never clash *)
     FUsesFilters: Boolean;
-    FUsesTests: Boolean;
     FUsesTags: Boolean;
     function NextId: string;
     function NewTranslator(const Src: string; Pos: Integer; Scope: TScope): TExprTranslator;
@@ -81,7 +80,6 @@ end;
 procedure TFuncGen.Absorb(T: TExprTranslator);
 begin
   FUsesFilters := FUsesFilters or T.UsesFilters;
-  FUsesTests := FUsesTests or T.UsesTests;
 end;
 
 function TFuncGen.Expr(const Src: string; Pos: Integer; Scope: TScope): string;
@@ -1020,13 +1018,11 @@ begin
     end;
     if FComp.UsesAttrs and not HasAttrsArg then
       W.Line('attrs = _extra["attrs"] if isinstance(_extra.get("attrs"), Attrs) else Attrs(_extra)');
-    (* custom filters and tests come from the catalog, through `_globals` *)
+    (* custom filters come from the catalog, through `_globals` *)
     if FUsesFilters and FComp.Autoescape then
       W.Line('_f = _globals.get("__views_filters_ae__", _FILTERS_AE)')
     else if FUsesFilters then
       W.Line('_f = _globals.get("__views_filters__", _FILTERS)');
-    if FUsesTests then
-      W.Line('_t = _globals.get("__views_tests__", _TESTS)');
     (* the functions of the custom tags come from the catalog *)
     if FUsesTags then
       W.Line('_tags = _globals.get("__views_tags__", _NO_TAGS)');

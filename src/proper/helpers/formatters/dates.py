@@ -78,8 +78,6 @@ def format_time(
     """Formats a time according to the current locale and timezone.
 
     ```python
-    t =
-
     format_time(time(15, 30), locale='en_US')
     # => '3:30:00\u202fPM'
 

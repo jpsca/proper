@@ -1,15 +1,9 @@
 """
-Shared helpers: compile .jx files with the views compiler, render them with
-the generated Python, and compare with what Jx renders.
-
-What Jx renders is fixed: `expected.json` has, for each test, what Jx 0.16
-rendered in it, in order (or the error it raised). It was recorded once,
-when these views and their tests came into Proper, from the tests that
-passed: each value is one the views matched.
+Shared helpers: compile .jx files with the views compiler and render them
+with the generated Python.
 """
 
 import importlib.util
-import json
 import re
 import subprocess
 from pathlib import Path
@@ -21,7 +15,6 @@ HERE = Path(__file__).resolve().parent
 BIN = bundled_compiler()
 # The real templates that build the Jx documentation site
 JX_VIEWS = HERE / "fixtures" / "jx_docs_views"
-EXPECTED = json.loads((HERE / "expected.json").read_text(encoding="utf-8"))
 
 
 def collapse(html: str) -> str:
@@ -41,55 +34,15 @@ def load_module(py_path: Path):
     return mod
 
 
-class JxError(Exception):
-    """An error Jx raised where a test expected one: its type and message."""
-
-    def __init__(self, name: str, message: str):
-        super().__init__(message)
-        self.name = name
-
-
-class Expected:
-    """What Jx rendered in one test, handed out in order."""
-
-    def __init__(self, key: str):
-        self.key = key
-        self.values = list(EXPECTED.get(key, []))
-        self.used = 0
-
-    def next(self) -> dict:
-        assert self.used < len(self.values), f"{self.key}: no more recorded Jx results"
-        value = self.values[self.used]
-        self.used += 1
-        return value
-
-    def html(self) -> str:
-        value = self.next()
-        if "error" in value:
-            raise JxError(value["error"], value["message"])
-        return value["html"]
-
-    def error(self) -> JxError:
-        value = self.next()
-        assert "error" in value, f"{self.key}: Jx rendered {value['html']!r}, no error"
-        return JxError(value["error"], value["message"])
-
-    def check_all_used(self) -> None:
-        assert self.used == len(self.values), (
-            f"{self.key}: {len(self.values) - self.used} recorded Jx results not used"
-        )
-
-
 class Project:
     """
     A folder of .jx files compiled by the views compiler, with or without
-    autoescape, and what Jx renders for it (`Expected`).
+    autoescape.
     """
 
-    def __init__(self, root: Path, expected: Expected, autoescape: bool = False):
+    def __init__(self, root: Path, autoescape: bool = False):
         self.root = root
         self.autoescape = autoescape
-        self.expected = expected
         self.mini = root / "mini"
         self.mini.mkdir()
 
@@ -105,30 +58,13 @@ class Project:
             return run_jxc(self.mini)  # the default: html, jx, xml
         return run_jxc("--autoescape=", self.mini)
 
-    def render_mini(self, template: str, globals=None, filters=None, tests=None, **kwargs) -> str:
+    def render(self, template: str, globals=None, filters=None, **kwargs) -> str:
         result = self.compile()
         assert result.returncode == 0, result.stderr
-        if filters or tests:
+        if filters:
             from proper.views import Catalog
 
-            catalog = Catalog(
-                self.mini, compiler=False, filters=filters, tests=tests, autoescape=self.autoescape
-            )
+            catalog = Catalog(self.mini, compiler=False, filters=filters, autoescape=self.autoescape)
             return catalog.render(template, globals=globals, **kwargs)
         mod = load_module(self.mini / (template[:-3] + ".py"))
         return mod.render(_globals=globals, **kwargs)
-
-    def render_jx(self, template: str, **kwargs) -> str:
-        """What Jx rendered here (recorded)."""
-        return self.expected.html()
-
-    def jx_error(self) -> JxError:
-        """The error Jx raised here (recorded)."""
-        return self.expected.error()
-
-    def assert_same(self, template: str, globals=None, filters=None, tests=None, **kwargs) -> str:
-        """Same HTML as Jx, byte for byte."""
-        mini = self.render_mini(template, globals=globals, filters=filters, tests=tests, **kwargs)
-        jx = self.render_jx(template)
-        assert mini == jx, f"\nviews: {mini!r}\njx:    {jx!r}"
-        return mini

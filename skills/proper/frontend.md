@@ -1,7 +1,7 @@
 ---
 title: Frontend
 description: Frontend conventions — the views folder, layouts (slots, nesting, navigation), component assets, import maps, Stimulus, flash messages
-last_verified: 2026-11-22
+last_verified: 2026-12-02
 sources:
   - blueprint/[[app_name]]/views
   - blueprint/assets
@@ -19,6 +19,7 @@ Proper uses Jx components for templates (compiled to Python functions by Proper)
 - [Templates](#templates)
 - [Layouts](#layouts)
 - [Component Assets](#component-assets)
+- [Tailwind CSS](#tailwind-css)
 - [Import Maps](#import-maps)
 - [Stimulus](#stimulus)
 - [Turbo Drive](#turbo-drive)
@@ -27,7 +28,7 @@ Proper uses Jx components for templates (compiled to Python functions by Proper)
 
 ## Templates
 
-Templates are Jx components — files with Jinja's syntax, explicit prop declarations and an HTML-like call syntax. Most Jinja syntax works (`if`, `for`, `set`, filters, tests, macros); `include`, `extends`, `block`, `with`, `call`, `autoescape`, block-form `set` and `namespace()` don't — components and layouts replace them. See [jx.md](jx.md).
+Templates are Jx components — files with Jinja's syntax, explicit prop declarations and an HTML-like call syntax. Most Jinja syntax works (`if`, `for`, `set`, filters, macros); tests (`x is odd`), `include`, `extends`, `block`, `with`, `call`, `autoescape`, block-form `set` and `namespace()` don't — components and layouts replace them. See [jx.md](jx.md).
 
 ### Directory structure
 
@@ -87,11 +88,10 @@ The Jx catalog exposes several globals in every template:
 | `render_importmap()`| Renders the `<script type="importmap">` tag (see [Import Maps](#import-maps)) |
 | `csp_nonce()`       | The visitor's CSP nonce, for `<script nonce="{{ csp_nonce() }}">` (see [security.md](security.md#content-security-policy)) |
 | `csp_meta_tag()`    | Renders `<meta name="csp-nonce" nonce="...">`, which Turbo reads; goes in `<head>` before the scripts |
-| `truncate`          | Shorten a string; also available as a filter |
 | `_`, `format_date`, `format_currency`, `format_decimal`, ... | i18n and Babel formatting helpers, always registered (see [i18n.md](i18n.md)) |
 | `assets`            | Asset collector, added by the view compiler to every top-level render: `collect_css()`, `collect_js()` (see [Component Assets](#component-assets)). Its `render_css()`/`render_js()` emit the declared paths as-is, without `url_for`, so in Proper use the `collect_*` loops |
 
-`app` itself is **not** a template global — use `current.app` if you need it. Flash messages live on the request: `current.request.flashes` returns a list of `(type, message)` tuples.
+`app` is a template global too, the same object as `current.app`. `truncate` is a filter, not a global: `{{ text | truncate(80) }}` ([jx.md](jx.md)). Flash messages live on the request: `current.request.flashes` returns a list of `(type, message)` tuples.
 
 ### Implicit rendering
 
@@ -270,6 +270,30 @@ In the layout, `assets.collect_css()` and `assets.collect_js()` return the paths
 See [jx.md](jx.md) for details on declaring assets in components.
 
 
+## Tailwind CSS
+
+The generated app is set up for [Tailwind CSS](https://tailwindcss.com), with no Node: `tailwind.py`, at the root of the project, runs Tailwind's standalone program through `pytailwindcss` (a `dev` dependency), which downloads it the first time.
+
+| File | What it is |
+|------|------------|
+| `assets/css/_input.css` | The source. It imports Tailwind and the app's own `fonts.css`, `buttons.css` and `forms.css`, and has the base styles. Edit this one |
+| `assets/css/application.css` | The result, linked by `layouts/base.jx`. Generated: don't edit it, your changes are overwritten |
+
+```bash
+uv run tailwind.py             # watch: builds application.css again on every change
+uv run tailwind.py --minify    # build once and exit (any argument is passed to Tailwind instead of --watch)
+```
+
+- Like `workers.py`, it is a separate process: run it in its own terminal next to `proper run` while you work on the views. Nothing runs it for you.
+- Tailwind reads the project's files (the `.jx` components included) and adds to `application.css` only the classes it finds in them. A class written in a component does nothing until `tailwind.py` has run: if a utility has no effect, that is the first thing to check.
+- A class name has to appear whole in a file. One built from pieces (`"text-" ~ color ~ "-600"`) is not found: write the full names (`"text-red-600" if error else "text-zinc-600"`).
+- `application.css` is in the repository, so the app works without running Tailwind, and a deploy needs no build step: build it (`--minify`) and commit it.
+- `dark:` follows `data-theme="dark"` on `<html>`, or the system's color mode when the page sets none (the `@custom-variant dark` of `_input.css`).
+- The CSS a component declares with `{#css #}` (`css/alerts.css` in `flashes.jx`) is a separate file, not part of `application.css`.
+
+To not use Tailwind, write `application.css` by hand and delete `tailwind.py` and `_input.css`.
+
+
 ## Import Maps
 
 Proper uses browser-native [import maps](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/script/type/importmap) to resolve bare module specifiers (like `@hotwired/stimulus`) without a bundler.
@@ -394,6 +418,8 @@ The generated app loads [Turbo](https://turbo.hotwired.dev) from `assets/js/vend
 The generated `flashes.jx` component renders one-time flash messages set during a redirect (see [rendering.md](rendering.md#flash-messages)):
 
 ```html+jinja {title="myapp/views/flashes.jx"}
+{#css css/alerts.css #}
+
 {% set flashes = current.request.flashes %}
 
 {%- if flashes %}
@@ -407,4 +433,4 @@ The generated `flashes.jx` component renders one-time flash messages set during 
 {%- endif %}
 ```
 
-Flash categories (`cat`) are `"positive"` (the default of `redirect_to`), `"negative"`, `"warning"` or `"info"` by convention. Style each with a corresponding `.alert--{category}` CSS class.
+Flash categories (`cat`) are `"positive"` (the default of `redirect_to`), `"negative"`, `"warning"` or `"info"` by convention. The component declares `css/alerts.css`, which styles `.alert--positive`, `.alert--info`, `.alert--negative` and `.alert--error`; add an `.alert--{category}` class there for any other category (`warning` has none).

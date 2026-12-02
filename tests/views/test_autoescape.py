@@ -1,6 +1,5 @@
 """
-Autoescape: `{{ }}` escapes what it renders, as Jinja and Jx do with
-autoescape on, in the components whose extension is in the catalog's list.
+Autoescape: `{{ }}` escapes what it renders, in the components whose extension is in the catalog's list.
 """
 
 import subprocess
@@ -26,53 +25,11 @@ def write(folder, files):
 
 
 @pytest.fixture
-def escaped(tmp_path, expected) -> Project:
-    return Project(tmp_path, expected, autoescape=True)
+def escaped(tmp_path) -> Project:
+    return Project(tmp_path, autoescape=True)
 
 
-# The same output as Jinja / Jx with autoescape
-
-
-@pytest.mark.parametrize("source, kwargs", [
-    ('{{ "<b>" }}', {}),
-    ("{{ 1 < 2 }}{{ 3 }}{{ none }}{{ true }}", {}),
-    ('{{ x ~ "<b>" }}', {"x": "<a>"}),
-    ('{{ m ~ "<b>" ~ 1 }}', {"m": M}),
-    ('{% set y = x ~ "!" %}{{ y }}', {"x": "<a>"}),
-    ('{{ x if x else "<none>" }}', {"x": ""}),
-    ('{{ x | default("<d>") }}', {"x": None}),
-    ("{% filter upper %}<b>{{ x }}</b>{% endfilter %}", {"x": "<a>"}),
-    ('{{ [x, "y"] | join(", ") }}', {"x": "<a>"}),
-    ('{{ [m, x] | join("<br>") }}', {"x": "<a>", "m": M}),
-    ("{{ [m, x] | join(sep) }}", {"x": "<a>", "m": M, "sep": Markup("<br>")}),
-    ('{{ "%s!" | format(x) }}', {"x": "<a>"}),
-    ("{{ m | format(x) }}", {"x": "<a>", "m": Markup("<p>%s</p>")}),
-    ('{{ m | replace("m", x) }}', {"x": "<a>", "m": M}),
-    ('{{ x | replace("a", m) }}', {"x": "<a>", "m": M}),
-    ('{{ x | replace("a", "<b>") }}', {"x": "<a>"}),
-    ("{{ m | upper }}{{ m | lower }}{{ m | capitalize }}{{ m | trim }}{{ m | center(12) }}", {"m": M}),
-    ("{{ m | string }}{{ x | string }}", {"m": M, "x": "<a>"}),
-    ("{{ m | title }}", {"m": M}),
-    ('{{ m | truncate(3, end="") }}', {"m": M}),
-    ("{{ x | e | e }}{{ x | escape }}{{ m | e }}", {"x": "<a>", "m": M}),
-    ("{{ m | forceescape }}", {"m": M}),
-    ("{{ x | safe }}{{ 3 | safe }}", {"x": "<a>"}),
-    ("{{ x | striptags }}", {"x": "<b>a &amp; b</b>"}),
-    ('{{ {"k": x} | tojson }}', {"x": "<a>'&"}),
-    ("{{ x | indent(2) }}|{{ m | indent(2) }}", {"x": "a\n<b>", "m": Markup("a\n<b>")}),
-    ("{{ x | wordwrap(3) }}", {"x": "<a> <b> <c>"}),
-    ("{{ xs | map('upper') | join(',') }}", {"xs": ["<a>", "b"]}),
-    ("{{ m }}{{ x }}{{ 1.5 }}{{ n }}", {"m": M, "x": "'\"&<>", "n": None}),
-    ("{% for i in xs %}{{ loop.index }}{{ i }}{% endfor %}", {"xs": ["<a>", "&"]}),
-])
-def test_same_as_jinja(escaped, source, kwargs):
-    names = ", ".join(sorted(kwargs))
-    header = f"{{# def {names} #}}" if names else ""
-    escaped.write({"a.jx": header + source})
-    escaped.assert_same("a.jx", **kwargs)
-
-
-def test_components_content_and_attrs_same_as_jx(escaped):
+def test_components_content_and_attrs(escaped):
     escaped.write({
         "child.jx": "{# def title #}<h1 {{ attrs.render() }}>{{ title }}</h1>{{ content }}",
         "page.jx": (
@@ -80,12 +37,12 @@ def test_components_content_and_attrs_same_as_jx(escaped):
             '<Child title="a & <b>" data-x="1 & 2" data-y={{ v }}>x & <y> {{ v }}</Child>'
         ),
     })
-    escaped.assert_same("page.jx", v="<v>")
-    escaped.assert_same("child.jx", title="t", content="<c>")
-    escaped.assert_same("child.jx", title="t", content=Markup("<c>"))
+    assert escaped.render("page.jx", v="<v>") == '<h1 data-x="1 &amp; 2" data-y="&lt;v>">a &amp; &lt;b&gt;</h1>x & <y> &lt;v&gt;'
+    assert escaped.render("child.jx", title="t", content="<c>") == "<h1 >t</h1>&lt;c&gt;"
+    assert escaped.render("child.jx", title="t", content=Markup("<c>")) == "<h1 >t</h1><c>"
 
 
-def test_slots_and_recursive_loops_same_as_jx(escaped):
+def test_slots_and_recursive_loops(escaped):
     escaped.write({
         "box.jx": "<div>{% slot head %}<i>{{ '<default>' }}</i>{% endslot %}{{ content }}</div>",
         "page.jx": """{# import "box.jx" as Box #}{# def tree, v #}
@@ -93,22 +50,25 @@ def test_slots_and_recursive_loops_same_as_jx(escaped):
 <ul>{% for n in tree recursive %}<li>{{ n.k }}{% if n.c %}<ul>{{ loop(n.c) }}</ul>{% endif %}</li>{% endfor %}</ul>""",
     })
     tree = [{"k": "<r>", "c": [{"k": "<c>", "c": []}]}]
-    escaped.assert_same("page.jx", tree=tree, v="<v>")
+    assert escaped.render("page.jx", tree=tree, v="<v>") == (
+        "<div><b>&lt;v&gt;</b>&lt;v&gt;</div>\n"
+        "<ul><li>&lt;r&gt;<ul><li>&lt;c&gt;</li></ul></li></ul>"
+    )
 
 
-@pytest.mark.parametrize("value", [
-    "a & b < c",
-    Markup("a &amp; <b>"),
-    'say "hi"',
-    """both ' and " """,
+@pytest.mark.parametrize("value, expected", [
+    ("a & b < c", '<p title="a &amp; b &lt; c"></p>'),
+    (Markup("a &amp; <b>"), '<p title="a &amp; <b>"></p>'),
+    ('say "hi"', """<p title='say "hi"'></p>"""),
+    ("""both ' and " """, """<p title="both ' and &quot; "></p>"""),
 ])
-def test_attrs_values_same_as_jx(project, value):
-    """In both modes, as Jx: `&` and `<` escaped unless the value is markup."""
+def test_attrs_values(project, value, expected):
+    """In both modes: `&` and `<` escaped unless the value is markup."""
     project.write({
         "child.jx": "<p {{ attrs.render() }}></p>",
         "page.jx": '{# import "child.jx" as Child #}{# def v #}<Child title={{ v }} />',
     })
-    project.assert_same("page.jx", v=value)
+    assert project.render("page.jx", v=value) == expected
 
 
 # Which components are compiled with autoescape

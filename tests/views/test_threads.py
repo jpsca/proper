@@ -22,7 +22,7 @@ COMPONENTS = {
     "page.jx": """{# import "item.jx" as Item #}
 {# def words, n #}
 <ul>
-{%- for w in words if w is short(n) %}
+{%- for w in words if short(w, n) %}
   <Item v={{ w }} i={{ loop.index }} data-n={{ n }}>{% fill extra %}({{ loop.revindex }}){% endfill %}</Item>
 {%- else %}<li>none</li>{% endfor %}
 </ul>
@@ -39,8 +39,8 @@ def make_catalog(folder, **kwargs):
     return Catalog(
         folder,
         filters={"shout": lambda s: str(s).upper() + "!"},
-        tests={"short": lambda s, n: len(s) <= n},
         tags={"wrap": lambda *, caller, template: f"[{caller()}]"},
+        short=lambda s, n: len(s) <= n,
         **kwargs,
     )
 

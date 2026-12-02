@@ -1,7 +1,7 @@
 ---
 title: Jx Catalog API
-description: Reference: `app.catalog` (globals, filters, tests, block tags via TEMPLATE_TAGS), the `Catalog` constructor, `render()` and `render_string()`
-last_verified: 2026-11-22
+description: Reference: `app.catalog` (globals, filters, block tags via TEMPLATE_TAGS), the `Catalog` constructor, `render()` and `render_string()`
+last_verified: 2026-12-02
 sources:
   - src/proper/views/catalog.py
 ---
@@ -17,10 +17,9 @@ In a Proper app the catalog is `app.catalog`, already set up: the `views/` folde
 ### In Proper
 
 ```python
-# More globals, filters or tests (e.g., from a tool's setup)
+# More globals or filters (e.g., from a tool's setup)
 app.catalog.globals["site_name"] = "Acme"
 app.catalog.add_filters({"money": format_money})
-app.catalog.add_tests({"admin": lambda user: user.is_admin})
 
 # Block tags: {% name args %}body{% endname %} calls function(args, caller=..., template=...)
 # config: TEMPLATE_TAGS = {"card_box": card_box}
@@ -41,7 +40,6 @@ Catalog(
     auto_reload=True,       # Check the .jx files on every render (off in production)
     compiler=None,          # The compiler: None = jxc, built with Proper; False = never compile
     filters=None,           # Custom filters {name: callable}
-    tests=None,             # Custom tests {name: callable}
     autoescape=True,        # Extensions escaped: True = ("html", "jx", "xml"); False = none
     tags=None,              # Block tags {name: callable}
     output=None,            # Folder for the compiled modules (default: next to each .jx)

@@ -1,52 +1,80 @@
 """
-Views runtime: Jinja's builtin filters, minus `xmlattr`, `pprint` and `urlize`.
-
-Every function takes the filtered value first, then the filter's arguments,
-exactly as Jinja passes them. Filters that in Jinja need the environment or
-the context are rewritten without it, and produce the same output as a
-default `jinja2.Environment`. `join` and `replace` are the only ones that
-depend on autoescape; `FILTERS_AE` has their autoescape versions.
+Jx Filters.
+Invoked from components using the pipe syntax. e.g., `"hello"|capitalize`
 """
 
+import html
 import json as _json
-import math
 import random as _random
 import re
+import textwrap
 import typing as t
 from collections import abc
 from itertools import groupby as _groupby
+from urllib.parse import quote
 
 from .runtime import UNDEFINED, Markup, escape, getattr_, soft_str
-from .tests import TESTS  # tests.py imports this module only inside a function
 
 
-__all__ = [
-    "abs", "attr", "batch", "capitalize", "center", "count", "d", "default",
-    "dictsort", "e", "escape", "filesizeformat", "first", "float", "forceescape",
-    "format", "groupby", "indent", "int", "items", "join", "last", "length",
-    "list", "lower", "map", "max", "min", "random", "reject", "rejectattr",
-    "replace", "reverse", "round", "safe", "select", "selectattr", "slice",
-    "sort", "string", "striptags", "sum", "title", "trim", "truncate", "unique",
-    "upper", "urlencode", "wordcount", "wordwrap", "tojson",
-]
-
-_builtin_abs = abs
-_builtin_float = float
-_builtin_int = int
-_builtin_list = list
-map_ = map
-_builtin_max = max
-_builtin_min = min
-_builtin_round = round
-_builtin_sum = sum
-
-_word_re = re.compile(r"\w+")
-_striptags_re = re.compile(r"(<!--.*?-->|<[^>]*>)")
-_ws_re = re.compile(r"\s+")
+FILTER_NAMES = (
+    "abs",
+    "attr",
+    "batch",
+    "capitalize",
+    "default",
+    "dictsort",
+    "enumerate",
+    "escape",
+    "first",
+    "forceescape",
+    "float",
+    "groupby",
+    "indent",
+    "int",
+    "join",
+    "join_ae",
+    "last",
+    "len",
+    "list",
+    "lower",
+    "map",
+    "max",
+    "min",
+    "random",
+    "round",
+    "range",
+    "replace",
+    "replace_ae",
+    "reverse",
+    "safe",
+    "slice",
+    "sort",
+    "str",
+    "striptags",
+    "sum",
+    "title",
+    "tojson",
+    "trim",
+    "truncate",
+    "unique",
+    "upper",
+    "urlencode",
+    "wordcount",
+    "wordwrap",
+    "zip",
+)
 
 
 def _ignore_case(value: t.Any) -> t.Any:
     return value.lower() if isinstance(value, str) else value
+
+
+def _prepare_attribute_parts(attr):
+    if attr is None:
+        return []
+    if isinstance(attr, str):
+        return [int(x) if x.isdigit() else x for x in attr.split(".")]
+    return [attr]
 
 
 def _make_attrgetter(attribute, postprocess=None, default=None):
@@ -84,30 +112,107 @@ def _make_multi_attrgetter(attribute, postprocess=None):
     return attrgetter
 
 
-def _prepare_attribute_parts(attr):
-    if attr is None:
-        return []
-    if isinstance(attr, str):
-        return [_builtin_int(x) if x.isdigit() else x for x in attr.split(".")]
-    return [attr]
-
-
 # ---------------------------------------------------------------------------
 
 
-def abs(value):
-    return _builtin_abs(value)
+def do_abs(value: t.Any) -> int:
+    """Return the absolute value of the given number.
+
+    Arguments:
+        value:
+            The number to get the absolute value of.
+
+    """
+    return abs(value)
 
 
-def attr(obj, name):
-    """Jinja's `attr` only does getattr, never getitem."""
-    try:
-        return getattr(obj, name)
-    except AttributeError:
-        return None
+def do_attr(value: t.Any, name: t.Any, default: t.Any = None) -> t.Any:
+    """Get an attribute or item from an object or a dict, or from each one
+    in a list of them.
+
+    ```html+jinja
+    {{ user | attr("name") }}
+    {{ user | attr("nickname", default="?") }}
+    ```
+
+    It is the same as `user.name`, but with a default, and the name can
+    be a variable:
+
+    ```html+jinja
+    {% for column in ["name", "email", "phone"] %}
+      <td>{{ user | attr(column, default="-") }}</td>
+    {% endfor %}
+    ```
+
+    Use dots to go deeper, in objects and in dicts:
+
+    ```html+jinja
+    {{ user | attr("address.city", default="?") }}
+    {{ {"address": {"city": "Lima"}} | attr("address.city") }}  {# Lima #}
+    ```
+
+    With a list, or anything else you can loop over (a tuple, a query...),
+    you get a list with the value of each one:
+
+    ```html+jinja
+    Users on this page: {{ users | attr("name", default="?") | join(", ") }}
+    Cities: {{ users | attr("address.city") | unique | sort | join(", ") }}
+    Total: {{ order.lines | attr("price") | sum }}
+    ```
+
+    Arguments:
+        value:
+            An object, a dict, or a list of them. A string or a dict is
+            never treated as a list.
+        name:
+            The name of the attribute or item to get. Use dots to go
+            deeper: `"address.city"`.
+        default:
+            The value to use where the attribute or item doesn't exist.
+
+    Returns:
+        The value, or a list of values if `value` is a list.
+    """
+    get = _make_attrgetter(name, default=default)
+    if isinstance(value, (str, bytes, abc.Mapping)) or not isinstance(value, abc.Iterable):
+        return get(value)
+    return [get(item) for item in value]
 
 
-def batch(value, linecount, fill_with=None):
+def do_batch(
+    value: abc.Iterable[t.Any],
+    linecount: int,
+    fill_with: t.Any = None,
+) -> abc.Generator[list[t.Any], None, None]:
+    """
+    Batch the given iterable into lists of the specified line count,
+    optionally filling the last batch with a specified value.
+
+    ```html+jinja
+    <table>
+    {%- for row in items | batch(3, '&nbsp;') %}
+    <tr>
+    {%- for column in row %}
+        <td>{{ column }}</td>
+    {%- endfor %}
+    </tr>
+    {%- endfor %}
+    </table>
+    ```
+
+    Arguments:
+        value:
+            The iterable to batch.
+        linecount:
+            The number of items per batch.
+        fill_with:
+            The value to fill the last batch with if it has fewer items than
+            linecount. Defaults to None.
+
+    Yields:
+        Lists of items from the iterable, each with length linecount (except
+        possibly the last one if fill_with is None).
+    """
     tmp = []
     for item in value:
         if len(tmp) == linecount:
@@ -120,29 +225,88 @@ def batch(value, linecount, fill_with=None):
         yield tmp
 
 
-def capitalize(s):
+def do_capitalize(s: t.Any) -> str:
+    """Capitalize the given string.
+
+    Arguments:
+        s:
+            The string to capitalize.
+
+    """
     return soft_str(s).capitalize()
 
 
-def center(value, width=80):
-    return soft_str(value).center(width)
-
-
-def default(value, default_value="", boolean=False):
+def do_default(
+    value: t.Any,
+    default_value: t.Any = "",
+    boolean: bool = False,
+) -> t.Any:
     """
-    Like Jinja's: replaces a missing value (`UNDEFINED`, which the compiler
-    passes for a missing global, attribute or item) and, with `boolean=True`,
-    any falsy one. A real `None` is kept, as in Jinja.
+    Replaces a missing value with the passed default value,
+    otherwise the value of the variable:
+
+    ```html+jinja
+    {{ data.value | default('value is not defined') }}
+    ```
+
+    If you want to use default with variables that evaluate to `False`
+    you have to set the `boolean` parameter to `True`:
+
+    ```html+jinja
+    {{ '' | default('the string was empty', true) }}
+    ```
+
+    Arguments:
+        value:
+            The value to check for being undefined or falsy.
+        default_value:
+            The default value to return if the value is undefined or falsy.
+        boolean:
+            Whether to consider falsy values as missing. Defaults to False.
+
     """
     if value is UNDEFINED or (boolean and not value):
         return default_value
     return value
 
 
-d = default
+def do_dictsort(
+    value: dict[t.Any, t.Any],
+    case_sensitive: bool = False,
+    by: str = "key",
+    reverse: bool = False,
+) -> list[tuple[t.Any, t.Any]]:
+    """
+    Sort the given dictionary by key or value, with optional case
+    sensitivity and reverse order.
 
+    ```html+jinja
+    {# sort the dict by key, case insensitive #}
+    {% for key, value in mydict|dictsort %}
 
-def dictsort(value, case_sensitive=False, by="key", reverse=False):
+    {# sort the dict by key, case insensitive, reverse order #}
+    {% for key, value in mydict|dictsort(reverse=true) %}
+
+    {# sort the dict by key, case sensitive #}
+    {% for key, value in mydict|dictsort(true) %}
+
+    {# sort the dict by value, case insensitive #}
+    {% for key, value in mydict|dictsort(false, 'value') %}
+    ```
+
+    Arguments:
+        value:
+            The dictionary to sort.
+        case_sensitive:
+            Whether the sorting should be case-sensitive. Defaults to False.
+        by:
+            Whether to sort by "key" or "value". Defaults to "key".
+        reverse:
+            Whether to sort in reverse order. Defaults to False.
+
+    Returns:
+        A list of tuples representing the sorted dictionary items.
+    """
     if by == "key":
         pos = 0
     elif by == "value":
@@ -159,85 +323,202 @@ def dictsort(value, case_sensitive=False, by="key", reverse=False):
     return sorted(value.items(), key=sort_func, reverse=reverse)
 
 
-e = escape
+def do_enumerate(
+    value: abc.Iterable[t.Any],
+    start: int = 0,
+) -> abc.Iterator[tuple[int, t.Any]]:
+    """
+    Enumerate the given iterable, starting from the specified index.
+
+    Arguments:
+        value:
+            The iterable to enumerate.
+        start:
+            The starting index for enumeration. Defaults to 0.
+
+    """
+    return enumerate(value, start)
 
 
-def forceescape(value):
-    """Escape even what is already markup."""
-    if hasattr(value, "__html__"):
-        value = value.__html__()
-    return escape(str(value))
+do_escape = escape
 
 
-def filesizeformat(value, binary=False):
-    bytes_ = _builtin_float(value)
-    base = 1024 if binary else 1000
-    prefixes = [
-        ("KiB" if binary else "kB"),
-        ("MiB" if binary else "MB"),
-        ("GiB" if binary else "GB"),
-        ("TiB" if binary else "TB"),
-        ("PiB" if binary else "PB"),
-        ("EiB" if binary else "EB"),
-        ("ZiB" if binary else "ZB"),
-        ("YiB" if binary else "YB"),
-    ]
-    if bytes_ == 1:
-        return "1 Byte"
-    elif bytes_ < base:
-        return f"{_builtin_int(bytes_)} Bytes"
-    else:
-        for i, prefix in enumerate(prefixes):
-            unit = base ** (i + 2)
-            if bytes_ < unit:
-                return f"{base * bytes_ / unit:.1f} {prefix}"
-        return f"{base * bytes_ / unit:.1f} {prefix}"
+def do_first(seq: abc.Iterable[t.Any]) -> t.Any:
+    """
+    Return the first item of the given iterable, or `None` if it is empty.
 
+    ```html+jinja
+    {{ [1, 2, 3] | first }}
+    {# =>  1 #}
+    ```
 
-def first(seq):
+    Arguments:
+        seq:
+            The iterable to take the first item from.
+
+    """
     try:
         return next(iter(seq))
     except StopIteration:
         return None
 
 
-def float(value, default=0.0):
+def do_forceescape(value: t.Any) -> str:
+    """Escape even what is already markup.
+
+    Arguments:
+        value:
+            The value to escape.
+
+    """
+    if hasattr(value, "__html__"):
+        value = value.__html__()
+    return escape(str(value))
+
+
+def do_float(value: t.Any, default: float = 0.0) -> float:
+    """
+    Convert the value into a floating point number.
+    **If the conversion doesn’t work it will return `0.0`**.
+    You can override this default using the `default` parameter.
+
+    ```html+jinja
+    {{ "123" | float }}
+    {# =>  123.0 #}
+
+    {{ "abc" | float }}
+    {# =>  0.0 #}
+    ```
+
+    Arguments:
+        value:
+            The value to convert to a float.
+        default:
+            The default value to return if conversion fails.
+            Defaults to 0.0.
+
+    """
     try:
-        return _builtin_float(value)
-    except (TypeError, ValueError):
+        return float(value)
+    except TypeError, ValueError:
         return default
-
-
-def format(value, *args, **kwargs):
-    if args and kwargs:
-        raise TypeError("can't handle positional and keyword arguments at the same time")
-    return soft_str(value) % (kwargs or args)
 
 
 class _GroupTuple(t.NamedTuple):
     grouper: t.Any
-    list: t.List[t.Any]
+    list: list[t.Any]
 
 
-def groupby(value, attribute, default=None, case_sensitive=False):
+def do_groupby(
+    value: abc.Iterable[t.Any],
+    attribute: str,
+    default: t.Any = None,
+    case_sensitive: bool = False,
+) -> list[_GroupTuple]:
+    """
+    Group a sequence of objects by an attribute using Python’s
+    itertools.groupby().
+
+    The attribute can use dot notation for nested access, like "address.city".
+    Unlike Python’s groupby, the values are sorted first so only one group is
+    returned for each unique value.
+
+    For example, a list of User objects with a city attribute can be rendered
+    in groups. In this example, grouper refers to the city value of the group.
+
+    ```html+jinja
+    <ul>{% for city, items in users|groupby("city") %}
+    <li>{{ city }}
+        <ul>{% for user in items %}
+        <li>{{ user.name }}
+        {% endfor %}</ul>
+    </li>
+    {% endfor %}</ul>
+    ```
+
+    `groupby` yields namedtuples of `(grouper, list)`, which can be used instead
+    of the tuple unpacking above. grouper is the value of the attribute, and list
+    is the items with that value.
+
+    ```html+jinja
+    <ul>{% for group in users|groupby("city") %}
+    <li>{{ group.grouper }}: {{ group.list|join(", ") }}
+    {% endfor %}</ul>
+    ```
+
+    You can specify a default value to use if an object in the list does not have
+    the given attribute.
+
+    ```html+jinja
+    <ul>{% for city, items in users|groupby("city", default="NY") %}
+    <li>{{ city }}: {{ items|attr("name")|join(", ") }}</li>
+    {% endfor %}</ul>
+    ```
+
+    Like the `sort` filter, sorting and grouping is case-insensitive by default.
+    The key for each group will have the case of the first item in that group of values.
+    For example, if a list of users has cities `["CA", "NY", "ca"]`, the `“CA”`
+    group will have two values. This can be disabled by passing `case_sensitive=True`.
+
+    Arguments:
+        value:
+            The iterable of items to group.
+        attribute:
+            The attribute to group by.
+        default:
+            The default value to use if the attribute is missing. Defaults to None.
+        case_sensitive:
+            Whether the grouping should be case-sensitive. Defaults to False.
+
+    """
     expr = _make_attrgetter(
         attribute,
         postprocess=_ignore_case if not case_sensitive else None,
         default=default,
     )
-    rv = [_GroupTuple(key, _builtin_list(values)) for key, values in _groupby(sorted(value, key=expr), expr)]
+    rv = [
+        _GroupTuple(key, list(values))
+        for key, values in _groupby(sorted(value, key=expr), expr)
+    ]
     if not case_sensitive:
-        # Jinja: the grouper is the first item's original (not lowercased) value
+        # the grouper is the first item's original (not lowercased) value
         output_expr = _make_attrgetter(attribute, default=default)
         rv = [_GroupTuple(output_expr(values[0]), values) for _, values in rv]
     return rv
 
 
-def indent(s, width=4, first=False, blank=False):
+def do_indent(
+    s: str | Markup,
+    width: int = 4,
+    first: bool = False,
+    blank: bool = False,
+) -> str:
+    """
+    Indent the given string or markup by a specified width, with options
+    for the first line and blank lines.
+
+    Arguments:
+        s:
+            The string or markup to indent.
+        width:
+            The number of spaces to use for indentation, or a string to
+            use as the indentation. Defaults to 4.
+        first:
+            Whether to indent the first line. Defaults to False.
+        blank:
+            Whether to indent blank lines. Defaults to False.
+
+    Returns:
+        A copy of the string with each line indented by the specified width.
+        The first line and blank lines are not indented by default unless specified.
+
+    """
     if isinstance(width, str):
         indention = width
     else:
         indention = " " * width
+    indention = str(indention)
+
     newline = "\n"
     if isinstance(s, Markup):
         indention = Markup(indention)
@@ -249,239 +530,402 @@ def indent(s, width=4, first=False, blank=False):
         lines = s.splitlines()
         rv = lines.pop(0)
         if lines:
-            rv += newline + newline.join(indention + line if line else line for line in lines)
+            rv += newline + newline.join(
+                indention + line if line else line for line in lines
+            )
     if first:
         rv = indention + rv
     return rv
 
 
-def int(value, default=0, base=10):
+def do_int(value: t.Any, default: int = 0, base: int = 10) -> int:
+    """
+    Convert the given value to an integer.
+    **If the conversion doesn’t work it will return `0`**.
+    You can override this default using the `default` parameter.
+
+    You can also override the default base (10), which handles input
+    with prefixes such as `0b`, `0o` and `0x` for bases 2, 8 and 16
+    respectively. The base is ignored for decimal numbers and non-string values.
+
+    ```html+jinja
+    {{ "123" | int }}
+    {# =>  123 #}
+
+    {{ "abc" | int }}
+    {# =>  0 #}
+
+    {{ "abc" | int(base=16) }}
+    {# =>  2748 #}
+
+    {{ "0xabc" | int }}
+    {# =>  2748 #}
+    ```
+
+    Arguments:
+        value:
+            The value to convert to an integer.
+        default:
+            The default value to return if conversion fails.
+            Defaults to 0.
+        base:
+            The base to use for conversion if the value is a string.
+            Defaults to 10.
+
+    Returns:
+        The converted integer, or the default value if conversion fails.
+    """
     try:
         if isinstance(value, str):
-            return _builtin_int(value, base)
-        return _builtin_int(value)
-    except (TypeError, ValueError):
+            return int(value, base)
+        return int(value)
+    except TypeError, ValueError:
         try:
-            return _builtin_int(_builtin_float(value))
-        except (TypeError, ValueError, OverflowError):
+            return int(float(value))
+        except TypeError, ValueError, OverflowError:
             return default
 
 
-def items(value):
-    if value is None:
-        return
-    if not isinstance(value, abc.Mapping):
-        raise TypeError("Can only get item pairs from a mapping.")
-    yield from value.items()
+def do_join(
+    value: abc.Iterable,
+    joiner: str = "",
+    attribute: str | None = None,
+) -> str:
+    """
+    Return a string which is the concatenation of the strings
+    in the sequence. The separator between elements is an empty
+    string per default, you can define it with the optional parameter:
 
+    ```html+jinja
+    {{ [1, 2, 3] | join('|') }}
+    {# =>  1|2|3 #}
 
-def join(value, d="", attribute=None):
+    {{ [1, 2, 3] | join }}
+    {# =>  123 #}
+    ```
+
+    It is also possible to join certain attributes of an object:
+
+    ```html+jinja
+    {{ users |join(', ', attribute='username') }}
+    ```
+
+    Arguments:
+        value:
+            The iterable whose elements are to be joined.
+        joiner:
+            The string to use as a separator between elements.
+            Defaults to an empty string.
+        attribute:
+            The attribute to use for each element, if applicable.
+
+    """
     if attribute is not None:
-        value = map_(_make_attrgetter(attribute), value)
-    return str(d).join(str(x) for x in value)
+        value = map(_make_attrgetter(attribute), value)
+    return str(joiner).join(str(x) for x in value)
 
 
-def join_ae(value, d="", attribute=None):
-    """`join` with autoescape, as Jinja's: when an item is markup, the
-    others and the separator are escaped and the result is markup."""
+def do_join_ae(
+    value: abc.Iterable,
+    joiner: str = "",
+    attribute: str | None = None,
+) -> str:
+    """
+    `join` with autoescape, as Jinja's: when an item is markup, the
+    others and the separator are escaped and the result is markup.
+    """
     if attribute is not None:
-        value = map_(_make_attrgetter(attribute), value)
-    if hasattr(d, "__html__"):
-        return soft_str(d).join(map_(soft_str, value))
-    value = _builtin_list(value)
+        value = map(_make_attrgetter(attribute), value)
+    if hasattr(joiner, "__html__"):
+        return soft_str(joiner).join(map(soft_str, value))
+    value = list(value)
     has_markup = False
     for idx, item in enumerate(value):
         if hasattr(item, "__html__"):
             has_markup = True
         else:
             value[idx] = str(item)
-    return (escape(d) if has_markup else str(d)).join(value)
+    return (escape(joiner) if has_markup else str(joiner)).join(value)
 
 
-def last(seq):
+def do_last(seq: abc.Reversible[t.Any]) -> t.Any:
+    """
+    Return the last item of the given sequence, or `None` if it is empty.
+
+    ```html+jinja
+    {{ [1, 2, 3] | last }}
+    {# =>  3 #}
+    ```
+
+    It doesn't work with a generator, like the result of `map` or `unique`:
+    make it a list first, with the `list` filter.
+
+    Arguments:
+        seq:
+            The sequence to take the last item from.
+
+    """
     try:
         return next(iter(reversed(seq)))
     except StopIteration:
         return None
 
 
-def length(value):
+def do_len(value: t.Any) -> int:
+    """
+    Return the length of the given value.
+
+    Arguments:
+        value:
+            The value whose length is to be determined.
+
+    """
     return len(value)
 
 
-count = length
+def do_list(value: abc.Iterable[t.Any]) -> list[t.Any]:
+    """
+    Convert the given iterable into a list. With a string, the result is
+    a list of its characters.
+
+    ```html+jinja
+    {{ titles | map("upper") | list }}
+    ```
+
+    Arguments:
+        value:
+            The iterable to convert.
+
+    """
+    return list(value)
 
 
-def list(value):
-    return _builtin_list(value)
+def do_max(
+    value: abc.Iterable,
+    case_sensitive: bool = False,
+    attribute: str | None = None,
+) -> t.Any:
+    """
+    Return the maximum element from an iterable, optionally considering
+    case sensitivity and an attribute.
+
+    Arguments:
+        value:
+            The iterable from which to find the maximum element.
+        case_sensitive:
+            Treat upper and lower case strings as distinct.
+        attribute:
+            The attribute to use for comparison, if applicable.
+
+    """
+    key_func = _make_attrgetter(
+        attribute, postprocess=_ignore_case if not case_sensitive else None
+    )
+    return max(value, key=key_func, default=None)
 
 
-def lower(s):
-    return soft_str(s).lower()
+def do_min(
+    value: abc.Iterable,
+    case_sensitive: bool = False,
+    attribute: str | None = None,
+) -> t.Any:
+    """
+    Return the minimum element from an iterable, optionally considering
+    case sensitivity and an attribute.
+
+    Arguments:
+        value:
+            The iterable from which to find the minimum element.
+        case_sensitive:
+            Treat upper and lower case strings as distinct.
+        attribute:
+            The attribute to use for comparison, if applicable.
+
+    """
+    key_func = _make_attrgetter(
+        attribute, postprocess=_ignore_case if not case_sensitive else None
+    )
+    return min(value, key=key_func, default=None)
 
 
-def _lookup(table: dict, name: str, kind: str) -> t.Callable:
-    try:
-        return table[name]
-    except KeyError:
-        raise KeyError(f"No {kind} named {name!r}") from None
+def do_random(seq: abc.Sequence) -> t.Any:
+    """
+    Return a random element from a sequence.
 
+    Arguments:
+        seq:
+            The sequence from which to choose a random element.
 
-def _prepare_map(args, kwargs, filters):
-    if not args and "attribute" in kwargs:
-        attribute = kwargs.pop("attribute")
-        default = kwargs.pop("default", None)
-        if kwargs:
-            raise TypeError(f"Unexpected keyword argument {next(iter(kwargs))!r}")
-        return _make_attrgetter(attribute, default=default)
-    try:
-        name = args[0]
-        args = args[1:]
-    except LookupError:
-        raise TypeError("map requires a filter argument") from None
-    func = _lookup(filters, name, "filter")
-    return lambda item: func(item, *args, **kwargs)
-
-
-def _map(value, args, kwargs, filters):
-    if value:
-        func = _prepare_map(args, kwargs, filters)
-        for item in value:
-            yield func(item)
-
-
-def max(value, case_sensitive=False, attribute=None):
-    key_func = _make_attrgetter(attribute, postprocess=_ignore_case if not case_sensitive else None)
-    return _builtin_max(value, key=key_func, default=None)
-
-
-def min(value, case_sensitive=False, attribute=None):
-    key_func = _make_attrgetter(attribute, postprocess=_ignore_case if not case_sensitive else None)
-    return _builtin_min(value, key=key_func, default=None)
-
-
-def random(seq):
+    """
     return _random.choice(seq)
 
 
-def _prepare_select_or_reject(args, kwargs, modfunc, lookup_attr, tests):
-    if lookup_attr:
-        try:
-            attr_ = args[0]
-        except LookupError:
-            raise TypeError("Missing parameter for attribute name") from None
-        transfunc = _make_attrgetter(attr_)
-        off = 1
-    else:
-        off = 0
-
-        def transfunc(x):
-            return x
-
-    try:
-        name = args[off]
-    except LookupError:
-        return lambda item: modfunc(bool(transfunc(item)))
-    args = args[1 + off :]
-    test = _lookup(tests, name, "test")
-    return lambda item: modfunc(test(transfunc(item), *args, **kwargs))
-
-
-def _select_or_reject(value, args, kwargs, modfunc, lookup_attr, tests):
-    if value:
-        func = _prepare_select_or_reject(args, kwargs, modfunc, lookup_attr, tests)
-        for item in value:
-            if func(item):
-                yield item
-
-
-def _keep(x):
-    return x
-
-
-def _drop(x):
-    return not x
-
-
-def bound_to(filters: dict, tests: dict) -> dict:
+def do_round(value: float, ndigits: int | None = None) -> float:
     """
-    `map`, `select`, `reject`, `selectattr` and `rejectattr`, looking the
-    filter or test they are given by name up in these dicts. The module's own
-    are bound to the builtin dicts; a catalog with custom filters or tests
-    binds its own set (see environment.py), as Jinja's see custom ones.
+    Round a floating-point number to a specified number of decimal places.
+
+    Arguments:
+        value:
+            The number to round.
+        ndigits:
+            The number of decimal places to round to. If None,
+            rounds to the nearest integer.
+
     """
-
-    def map(value, *args, **kwargs):
-        return _map(value, args, kwargs, filters)
-
-    def select(value, *args, **kwargs):
-        return _select_or_reject(value, args, kwargs, _keep, False, tests)
-
-    def reject(value, *args, **kwargs):
-        return _select_or_reject(value, args, kwargs, _drop, False, tests)
-
-    def selectattr(value, *args, **kwargs):
-        return _select_or_reject(value, args, kwargs, _keep, True, tests)
-
-    def rejectattr(value, *args, **kwargs):
-        return _select_or_reject(value, args, kwargs, _drop, True, tests)
-
-    return {
-        "map": map,
-        "select": select,
-        "reject": reject,
-        "selectattr": selectattr,
-        "rejectattr": rejectattr,
-    }
+    return round(value, ndigits)
 
 
-def replace(s, old, new, count=None):
+def do_range(
+    start: int,
+    stop: int | None = None,
+    step: int = 1,
+) -> range:
+    """
+    Return a range object based on the given start, stop, and step values.
+
+    Arguments:
+        start:
+            The starting value of the range.
+        stop:
+            The ending value of the range. If None, the range starts from 0.
+        step:
+            The step size between consecutive values in the range.
+
+    """
+    if stop is None:
+        start, stop = 0, start
+    return range(start, stop, step)
+
+
+def do_replace(
+    s: t.Any,
+    old: t.Any,
+    new: t.Any,
+    count: int | None = None,
+) -> str:
+    """
+    Return a copy of the value with all occurrences of a substring
+    replaced with a new one. The first argument is the substring that
+    should be replaced, the second is the replacement string.
+
+    If the optional third argument `count` is given, only the first
+    count occurrences are replaced:
+
+    ```html+jinja
+    {{ "Hello World"|replace("Hello", "Goodbye") }}
+    {# =>  Goodbye World #}
+
+    {{ "aaaaargh"|replace("a", "d'oh, ", 2) }}
+    {# =>  d'oh, d'oh, aaargh #}
+    ```
+
+    Arguments:
+        s:
+            The string in which to perform the replacement.
+        old:
+            The substring to be replaced.
+        new:
+            The substring to replace with.
+        count:
+            The maximum number of replacements to perform.
+            Defaults to replacing all occurrences.
+
+    """
     if count is None:
         count = -1
     return str(s).replace(str(old), str(new), count)
 
 
-def replace_ae(s, old, new, count=None):
+def do_replace_ae(
+    s: t.Any,
+    old: t.Any,
+    new: t.Any,
+    count: int | None = None,
+) -> str:
     """`replace` with autoescape, as Jinja's: markup in `old` or `new`
     escapes a plain `s` first, so the result is markup."""
     if count is None:
         count = -1
-    if hasattr(old, "__html__") or hasattr(new, "__html__") and not hasattr(s, "__html__"):
+    if (
+        hasattr(old, "__html__")
+        or hasattr(new, "__html__")
+        and not hasattr(s, "__html__")
+    ):
         s = escape(s)
     else:
         s = soft_str(s)
     return s.replace(soft_str(old), soft_str(new), count)
 
 
-def reverse(value):
+def do_reverse(value: abc.Reversible) -> abc.Iterable:
+    """
+    Reverse an iterable.
+
+    Arguments:
+        value:
+            The iterable to reverse.
+
+    """
     if isinstance(value, str):
         return value[::-1]
     try:
         return reversed(value)
     except TypeError:
         try:
-            rv = _builtin_list(value)
+            rv = list(value)
             rv.reverse()
             return rv
         except TypeError:
             raise TypeError("argument must be iterable") from None
 
 
-def round(value, precision=0, method="common"):
-    if method not in {"common", "ceil", "floor"}:
-        raise ValueError("method must be common, ceil or floor")
-    if method == "common":
-        return _builtin_round(value, precision)
-    func = getattr(math, method)
-    return func(value * (10**precision)) / (10**precision)
+def do_safe(value: t.Any) -> Markup:
+    """
+    Mark a value as safe HTML, preventing it from being escaped.
 
+    Arguments:
+        value:
+            The value to mark as safe.
 
-def safe(value):
+    """
     return Markup(value)
 
 
-def slice(value, slices, fill_with=None):
-    seq = _builtin_list(value)
+def do_slice(
+    value: abc.Iterable,
+    slices: int,
+    fill_with: t.Any = None,
+) -> abc.Generator[list, None, None]:
+    """
+    Slice an iterator and return a list of lists containing those items.
+    Useful if you want to, for example, create a `<div>` containing
+    three `<ul>` tags that represent columns:
+
+    ```html+jinja
+    <div class="columnwrapper">
+    {%- for column in items|slice(3) %}
+        <ul class="column-{{ loop.index }}">
+        {%- for item in column %}
+        <li>{{ item }}</li>
+        {%- endfor %}
+        </ul>
+    {%- endfor %}
+    </div>
+    ```
+
+    If you pass it a second argument it’s used to fill missing values on
+    the last iteration.
+
+    Arguments:
+        value:
+            The iterable to slice.
+        slices:
+            The number of slices to create.
+        fill_with:
+            An optional value to fill in the slices if they are uneven.
+
+    """
+    seq = list(value)
     length_ = len(seq)
     items_per_slice = length_ // slices
     slices_with_extra = length_ % slices
@@ -497,61 +941,265 @@ def slice(value, slices, fill_with=None):
         yield tmp
 
 
-def sort(value, reverse=False, case_sensitive=False, attribute=None):
-    key_func = _make_multi_attrgetter(attribute, postprocess=_ignore_case if not case_sensitive else None)
+def do_sort(
+    value: abc.Iterable,
+    reverse: bool = False,
+    case_sensitive: bool = False,
+    attribute: str | None = None,
+) -> list:
+    """
+    Sort an iterable using Python’s `sorted()`.
+
+    ```html+jinja
+    {% for city in cities|sort %}
+        ...
+    {% endfor %}
+    ```
+
+    The sort is stable, it does not change the relative order of
+    elements that compare equal. This makes it is possible to chain
+    sorts on different attributes and ordering.
+
+    ```html+jinja
+    {% for user in users|sort(attribute="name")
+        |sort(reverse=true, attribute="age") %}
+        ...
+    {% endfor %}
+    ```
+
+    As a shortcut to chaining when the direction is the same for all
+    attributes, pass a comma separate list of attributes.
+
+    ```html+jinja
+    {% for user in users|sort(attribute="age,name") %}
+        ...
+    {% endfor %}
+    ```
+
+    Arguments:
+        value:
+            The iterable to sort.
+        reverse:
+            Whether to sort in reverse order. Defaults to `False`.
+        case_sensitive:
+            Whether the sort should be case-sensitive. Defaults to `False`.
+        attribute:
+            An optional attribute to extract from each item for sorting.
+
+    """
+    key_func = _make_multi_attrgetter(
+        attribute, postprocess=_ignore_case if not case_sensitive else None
+    )
     return sorted(value, key=key_func, reverse=reverse)
 
 
-def string(value):
+def do_str(value: t.Any) -> str:
+    """
+    Convert an object to a string if it isn’t already.
+    This preserves a `Markup` string rather than converting
+    it back to a basic string, so it will still be marked as
+    safe and won’t be escaped again.
+
+    Arguments:
+        value:
+            The value to convert to a string.
+
+    """
     return soft_str(value)
 
 
-def striptags(value):
+rx_striptags = re.compile(r"(<!--.*?-->|<[^>]*>)")
+
+
+def do_striptags(value: t.Any) -> str:
+    """
+    Strip HTML tags from a string and unescape HTML entities.
+
+    Arguments:
+        value:
+            The value from which to strip HTML tags.
+
+    """
     if hasattr(value, "__html__"):
         value = value.__html__()
-    value = _striptags_re.sub("", str(value))
-    value = _unescape_html(value)
+    value = rx_striptags.sub("", str(value))
+    value = html.unescape(value)
     return " ".join(value.split())
 
 
-def _unescape_html(s):
-    import html
+def do_sum(
+    iterable: abc.Iterable,
+    attribute: str | None = None,
+    start: int = 0,
+) -> int:
+    """
+    Returns the sum of a sequence of numbers plus the value of
+    parameter ‘start’ (which defaults to `0`). When the sequence
+    is empty it returns start.
 
-    return html.unescape(s)
+    It is also possible to sum up only certain attributes:
 
+    ```html+jinja
+    Total: {{ items|sum(attribute='price') }}
+    ```
 
-def sum(iterable, attribute=None, start=0):
+    Arguments:
+        iterable:
+            The iterable of items to sum.
+        attribute:
+            An optional attribute to extract from each item before summing.
+        start:
+            The starting value for the sum. Defaults to `0`.
+
+    """
     if attribute is not None:
-        iterable = map_(_make_attrgetter(attribute), iterable)
-    return _builtin_sum(iterable, start)
+        iterable = map(_make_attrgetter(attribute), iterable)
+    return sum(iterable, start)
 
 
-def title(s):
+def do_title(s: str) -> str:
+    """
+    Convert a string to title case.
+
+    Arguments:
+        s:
+            The string to convert.
+
+    """
     return "".join(
-        [item[0].upper() + item[1:].lower() for item in _word_beginning_split_re.split(str(s)) if item]
+        [
+            item[0].upper() + item[1:].lower()
+            for item in _word_beginning_split_re.split(str(s))
+            if item
+        ]
+    )
+
+
+def do_tojson(value, indent=None) -> str:
+    """
+    Convert a value to a JSON string, encoding potentially
+    unsafe characters for HTML.
+
+    Arguments:
+        value:
+            The value to convert to JSON.
+        indent:
+            The indentation level for pretty-printing the JSON.
+            Defaults to `None`.
+
+    """
+    return Markup(
+        _json.dumps(value, indent=indent, sort_keys=True)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+        .replace("'", "\\u0027")
     )
 
 
 _word_beginning_split_re = re.compile(r"([-\s({\[<]+)")
 
 
-def trim(value, chars=None):
+def do_trim(value, chars=None) -> str:
+    """
+    Trim leading and trailing characters from a string.
+
+    Arguments:
+        value:
+            The string to trim.
+        chars:
+            The characters to remove from the beginning and end
+            of the string. If `None`, whitespace is removed.
+
+    """
     return soft_str(value).strip(chars)
 
 
-def truncate(s, length=255, killwords=False, end="...", leeway=5):
+def do_truncate(
+    value: str,
+    length: int = 255,
+    killwords: bool = False,
+    end: str = "...",
+    leeway: int = 4,
+) -> str:
+    """Truncate a string to a specified length.
+
+    The length is specified with the second parameter (`length`) which defaults to `255`.
+    If the third parameter (`killwords`) is `True` the filter will cut the text at length.
+    Otherwise it will discard the last word.
+
+    If the text was in fact truncated it will append an ellipsis sign (`"..."`).
+    You can specify a different sign using the fourth (`end`) parameter.
+
+    Strings that only exceed the length by the tolerance margin given in the fifth (`leeway`)
+    parameter will not be truncated.
+
+    ```html+jinja
+    {{ "foo bar baz qux" | truncate(9) }}
+    {# =>  "foo..." #}
+
+    {{ "foo bar baz qux" | truncate(9, True) }}
+    {# =>  "foo ba..." #}
+
+    {{ "foo bar baz qux" | truncate(11) }}
+    {# =>  "foo bar baz qux" #}
+
+    {{ "foo bar baz qux" | truncate(11, False, '...', 0) }}
+    {# =>  "foo bar..." #}
+    ```
+
+    Arguments:
+        value:
+            The string to truncate
+        length:
+            The maximum length of the returned string,
+            including the `end` string if truncation occurs
+        killwords:
+            Whether to cut the text at length, or discard the last word
+        end:
+            The string to append if truncation occurs
+        leeway:
+            The tolerance margin for truncation. Strings that only
+            exceed the length by this amount will not be truncated.
+
+    """
     assert length >= len(end), f"expected length >= {len(end)}, got {length}"
     assert leeway >= 0, f"expected leeway >= 0, got {leeway}"
-    if len(s) <= length + leeway:
-        return s
+
+    if len(value) <= length + leeway:
+        return value
+
     if killwords:
-        return s[: length - len(end)] + end
-    result = s[: length - len(end)].rsplit(" ", 1)[0]
+        return value[: length - len(end)] + end
+
+    result = value[: length - len(end)].rsplit(" ", 1)[0]
     return result + end
 
 
-def unique(value, case_sensitive=False, attribute=None):
-    getter = _make_attrgetter(attribute, postprocess=_ignore_case if not case_sensitive else None)
+def do_unique(value, case_sensitive=False, attribute=None) -> abc.Iterator:
+    """
+    Yield unique items from the given iterable.
+
+    ```html+jinja
+    {{ ['foo', 'bar', 'foobar', 'FooBar'] | unique }}
+    {# =>  ['foo', 'bar', 'foobar'] #}
+    ```
+
+    The unique items are yielded in the same order as their first occurrence
+    in the iterable passed to the filter.
+
+    Arguments:
+        value:
+            The iterable to process.
+        case_sensitive:
+            Whether to consider case when determining uniqueness.
+        attribute:
+            An optional attribute to use for uniqueness comparison.
+
+    """
+    getter = _make_attrgetter(
+        attribute, postprocess=_ignore_case if not case_sensitive else None
+    )
     seen = set()
     for item in value:
         key = getter(item)
@@ -560,24 +1208,31 @@ def unique(value, case_sensitive=False, attribute=None):
             yield item
 
 
-def upper(s):
+def do_lower(s: str) -> str:
+    """
+    Convert a string to lowercase.
+
+    Arguments:
+        s:
+            The string to convert.
+
+    """
+    return soft_str(s).lower()
+
+
+def do_upper(s: str) -> str:
+    """
+    Convert a string to uppercase.
+
+    Arguments:
+        s:
+            The string to convert.
+
+    """
     return soft_str(s).upper()
 
 
-def urlencode(value):
-
-    if isinstance(value, str) or not isinstance(value, abc.Iterable):
-        return _url_quote(value)
-    if isinstance(value, dict):
-        items_ = value.items()
-    else:
-        items_ = value
-    return "&".join(f"{_url_quote(k, for_qs=True)}={_url_quote(v, for_qs=True)}" for k, v in items_)
-
-
-def _url_quote(obj, charset="utf-8", for_qs=False):
-    from urllib.parse import quote
-
+def _url_quote(obj: t.Any, charset="utf-8", for_qs=False) -> str:
     if not isinstance(obj, bytes):
         if not isinstance(obj, str):
             obj = str(obj)
@@ -589,13 +1244,74 @@ def _url_quote(obj, charset="utf-8", for_qs=False):
     return rv
 
 
-def wordcount(s):
-    return len(_word_re.findall(str(s)))
+def do_urlencode(value: str | abc.Iterable) -> str:
+    """
+    URL-encode a string or an iterable of key-value pairs.
+
+    Arguments:
+        value:
+            The string or iterable to encode.
+
+    """
+    if isinstance(value, str) or not isinstance(value, abc.Iterable):
+        return _url_quote(value)
+    if isinstance(value, dict):
+        items_ = value.items()
+    else:
+        items_ = value
+    return "&".join(
+        f"{_url_quote(k, for_qs=True)}={_url_quote(v, for_qs=True)}" for k, v in items_
+    )
 
 
-def wordwrap(s, width=79, break_long_words=True, wrapstring=None, break_on_hyphens=True):
-    import textwrap
+rx_words = re.compile(r"\w+")
 
+
+def do_wordcount(s) -> int:
+    """
+    Count the number of words in a string.
+
+    Arguments:
+        s:
+            The string to count words in.
+
+    """
+    return len(rx_words.findall(str(s)))
+
+
+def do_wordwrap(
+    s,
+    width=79,
+    break_long_words=True,
+    wrapstring=None,
+    break_on_hyphens=True,
+) -> str:
+    """
+    Wrap a string to a specified width.
+
+    ```html+jinja
+    {{ pride_and_prejudice_intro | wordwrap(30) }}
+    {# ->
+        It is a truth universally ack
+        nowledged, that a single man
+        in possession of a good fortu
+        ne, must be in want of a wife
+    #}
+    ```
+
+    Arguments:
+        s:
+            The string to wrap.
+        width:
+            The maximum line width.
+        break_long_words:
+            Whether to break long words.
+        wrapstring:
+            The string to use for line breaks.
+        break_on_hyphens:
+            Whether to break on hyphens.
+
+    """
     if wrapstring is None:
         wrapstring = "\n"
     return wrapstring.join(
@@ -615,31 +1331,111 @@ def wordwrap(s, width=79, break_long_words=True, wrapstring=None, break_on_hyphe
     )
 
 
-def tojson(value, indent=None):
+def do_zip(*args: abc.Iterable, strict: bool = False) -> abc.Iterator[tuple]:
     """
-    Same as Jinja's: keys sorted (its default `json.dumps_kwargs` policy is
-    `{"sort_keys": True}`), and the replacements that make the result safe
-    inside <script>.
+    Zip multiple iterables together.
+
+    Arguments:
+        *args:
+            The iterables to zip.
+        strict:
+            Whether to enforce that all iterables have the same length.
+
+    Returns:
+        An iterator of tuples, where the i-th tuple contains
+        the i-th element from each of the input iterables.
     """
-    return Markup(
-        _json.dumps(value, indent=indent, sort_keys=True)
-        .replace("<", "\\u003c")
-        .replace(">", "\\u003e")
-        .replace("&", "\\u0026")
-        .replace("'", "\\u0027")
-    )
+    return zip(*args, strict=strict)
 
 
-_NAMED = ("map", "select", "reject", "selectattr", "rejectattr")
+# ----
 
-FILTERS = {name: globals()[name] for name in __all__ if name not in _NAMED}
-FILTERS["escape"] = escape
-FILTERS["e"] = escape
 
-_bound = bound_to(FILTERS, TESTS)
-FILTERS.update(_bound)
-map, select, reject, selectattr, rejectattr = (_bound[name] for name in _NAMED)
+def _do_map(
+    value: abc.Iterable,
+    filter_or_callable: str | abc.Callable,
+    args: tuple[t.Any, ...],
+    kwargs: dict[str, t.Any],
+    valid_filters: dict[str, abc.Callable],
+) -> abc.Iterator:
+    if value:
+        if not isinstance(filter_or_callable, str):
+            func = filter_or_callable
+        elif filter_or_callable in valid_filters:
+            func = valid_filters[filter_or_callable]
+        else:
+            raise KeyError(f"Unknown filter {filter_or_callable!r}")
+        for item in value:
+            yield func(item, *args, **kwargs)
 
-# What components compiled with autoescape look filters up in.
-FILTERS_AE = {**FILTERS, "join": join_ae, "replace": replace_ae}
-FILTERS_AE.update(bound_to(FILTERS_AE, TESTS))
+
+def do_map(
+    value: abc.Iterable,
+    filter_or_callable: str | abc.Callable,
+    *args,
+    **kwargs,
+) -> abc.Iterator:
+    """
+    Apply a filter to each item of a list, or of anything else you can
+    loop over.
+
+    Pass the name of the filter, and its arguments after it:
+
+    ```html+jinja
+    {{ titles | map("upper") | join(", ") }}
+    {{ prices | map("round", 2) | join(", ") }}
+    ```
+
+    Instead of the name of a filter you can pass a function, or anything
+    else you can call, that the component has: a global or one of its
+    arguments. Each item is its first argument.
+
+    ```html+jinja
+    {# def format_price #}
+    {{ prices | map(format_price) | join(", ") }}
+    ```
+
+    To get an attribute of each item, use the `attr` filter instead:
+    `users | attr("name")`.
+
+    Arguments:
+        value:
+            The list to go over.
+        filter_or_callable:
+            The name of a filter, or something you can call.
+        *args:
+            More positional arguments for the filter or callable.
+        **kwargs:
+            Keyword arguments for the filter or callable.
+
+    Returns:
+        An iterator with the result for each item.
+    """
+    return _do_map(value, filter_or_callable, args, kwargs, FILTERS)
+
+
+def bound_to(valid_filters: dict) -> dict:
+    """
+    The module's own are bound to the builtin filters; a catalog with custom filters
+    binds its own set (see environment.py).
+    """
+
+    def do_map(
+        value: abc.Iterable,
+        filter_or_callable: str | abc.Callable,
+        *args,
+        **kwargs,
+    ) -> abc.Iterator:
+        """`map`, with the filters of a catalog."""
+        return _do_map(value, filter_or_callable, args, kwargs, valid_filters)
+
+    return {"map": do_map}
+
+
+# ----
+
+
+FILTERS = {name: globals()[f"do_{name}"] for name in FILTER_NAMES}
+FILTERS["e"] = do_escape
+FILTERS["s"] = do_safe
+FILTERS_AE = {**FILTERS, "join": do_join_ae, "replace": do_replace_ae}

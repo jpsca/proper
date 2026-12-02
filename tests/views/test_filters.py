@@ -1,5 +1,5 @@
 """
-Every runtime filter and test is compared with Jinja's own.
+Every runtime filter is compared with Jinja's own.
 
 What Jinja returns is fixed: each case has, as its last value, what Jinja
 3.1.6 returned for it. It was recorded once, from the tests that passed:
@@ -12,7 +12,6 @@ import types
 import pytest
 
 from proper.views import filters as F
-from proper.views.tests import TESTS
 
 
 def same(a, b):
@@ -40,8 +39,6 @@ FILTER_CASES = [
     ("batch", [1, 2, 3, 4, 5], (2,), {}, [[1, 2], [3, 4], [5]]),
     ("batch", [1, 2, 3, 4, 5], (2, 0), {}, [[1, 2], [3, 4], [5, 0]]),
     ("capitalize", "hello WORLD", (), {}, "Hello world"),
-    ("center", "hi", (10,), {}, "    hi    "),
-    ("count", [1, 2, 3], (), {}, 3),
     ("default", None, ("x",), {}, None),
     ("default", None, ("x", True), {}, "x"),
     ("default", "", ("x",), {}, ""),
@@ -50,62 +47,37 @@ FILTER_CASES = [
     ("dictsort", {"b": 1, "A": 2, "c": 0}, (), {}, [("A", 2), ("b", 1), ("c", 0)]),
     ("dictsort", {"b": 1, "A": 2, "c": 0}, (True,), {}, [("A", 2), ("b", 1), ("c", 0)]),
     ("dictsort", {"b": 1, "A": 2, "c": 0}, (), {"by": "value", "reverse": True}, [("A", 2), ("b", 1), ("c", 0)]),
-    ("e", "<a href='x'>&\"</a>", (), {}, "&lt;a href=&#39;x&#39;&gt;&amp;&#34;&lt;/a&gt;"),
-    ("filesizeformat", 1000, (), {}, "1.0 kB"),
-    ("filesizeformat", 1, (), {}, "1 Byte"),
-    ("filesizeformat", 123456789, (), {}, "123.5 MB"),
-    ("filesizeformat", 123456789, (True,), {}, "117.7 MiB"),
-    ("first", [4, 5], (), {}, 4),
+    ("escape", "<a href='x'>&\"</a>", (), {}, "&lt;a href=&#39;x&#39;&gt;&amp;&#34;&lt;/a&gt;"),
     ("float", "1.5", (), {}, 1.5),
     ("float", "x", (), {}, 0.0),
     ("float", "x", (2.0,), {}, 2.0),
     ("forceescape", "<b>", (), {}, "&lt;b&gt;"),
-    ("format", "%s-%d", ("a", 3), {}, "a-3"),
-    ("format", "%(a)s", (), {"a": 1}, "1"),
     ("groupby", PEOPLE, ("age",), {}, [(25, [PEOPLE[1]]), (30, [PEOPLE[0]]), (35, [PEOPLE[2]])]),
     ("groupby", [{"g": "A"}, {"g": "a"}, {"g": "b"}], ("g",), {}, [("A", [{"g": "A"}, {"g": "a"}]), ("b", [{"g": "b"}])]),
     ("groupby", [{"g": "A"}, {"g": "a"}, {"g": "b"}], ("g",), {"case_sensitive": True}, [("A", [{"g": "A"}]), ("a", [{"g": "a"}]), ("b", [{"g": "b"}])]),
     ("indent", "a\nb\n\nc", (), {}, "a\n    b\n\n    c"),
     ("indent", "a\nb\n\nc", (2, True, True), {}, "  a\n  b\n  \n  c"),
+    ("first", [1, 2, 3], (), {}, 1),
+    ("first", iter("abc"), (), {}, "a"),
+    ("first", [], (), {}, None),
     ("indent", "a\nb", ("--",), {}, "a\n--b"),
     ("int", "42", (), {}, 42),
     ("int", "4.7", (), {}, 4),
     ("int", "x", (9,), {}, 9),
     ("int", "ff", (0, 16), {}, 255),
-    ("items", {"a": 1}, (), {}, [("a", 1)]),
     ("join", [1, 2], ("-",), {}, "1-2"),
     ("join", PEOPLE, (", ", "name"), {}, "Ana, bob, Cid"),
-    ("last", [4, 5], (), {}, 5),
-    ("length", "abc", (), {}, 3),
-    ("list", "abc", (), {}, ["a", "b", "c"]),
-    ("lower", "ABC", (), {}, "abc"),
-    ("map", PEOPLE, (), {"attribute": "name"}, ["Ana", "bob", "Cid"]),
+    ("last", [1, 2, 3], (), {}, 3),
+    ("last", "abc", (), {}, "c"),
+    ("last", [], (), {}, None),
+    ("list", iter("abc"), (), {}, ["a", "b", "c"]),
+    ("list", (1, 2), (), {}, [1, 2]),
     ("map", ["a", "b"], ("upper",), {}, ["A", "B"]),
-    ("map", [{"a": {"b": 1}}, {"a": {}}], (), {"attribute": "a.b", "default": 0}, [1, 0]),
-    ("max", [1, 5, 3], (), {}, 5),
-    ("max", PEOPLE, (), {"attribute": "age"}, PEOPLE[2]),
-    ("max", ["a", "B"], (), {}, "B"),
-    ("max", ["a", "B"], (True,), {}, "a"),
-    ("min", [1, 5, 3], (), {}, 1),
-    ("min", PEOPLE, (), {"attribute": "name"}, PEOPLE[0]),
-    ("reject", [1, 2, 3, 4], ("odd",), {}, [2, 4]),
-    ("reject", [0, 1, "", "x"], (), {}, [0, ""]),
-    ("rejectattr", PEOPLE, ("tags",), {}, [PEOPLE[1]]),
-    ("rejectattr", PEOPLE, ("age", "gt", 28), {}, [PEOPLE[1]]),
     ("replace", "aaa", ("a", "b"), {}, "bbb"),
     ("replace", "aaa", ("a", "b", 2), {}, "bba"),
     ("reverse", "abc", (), {}, "cba"),
     ("reverse", [1, 2, 3], (), {}, [3, 2, 1]),
-    ("round", 2.567, (), {}, 3.0),
-    ("round", 2.567, (2,), {}, 2.57),
-    ("round", 2.567, (0, "ceil"), {}, 3.0),
-    ("round", 2.567, (1, "floor"), {}, 2.5),
     ("safe", "<b>", (), {}, "<b>"),
-    ("select", [1, 2, 3, 4], ("even",), {}, [2, 4]),
-    ("select", [1, 2, 3, 4], ("divisibleby", 4), {}, [4]),
-    ("select", [0, 1, "", "x"], (), {}, [1, "x"]),
-    ("selectattr", PEOPLE, ("tags",), {}, [PEOPLE[0], PEOPLE[2]]),
-    ("selectattr", PEOPLE, ("name", "equalto", "bob"), {}, [PEOPLE[1]]),
     ("slice", [1, 2, 3, 4, 5], (2,), {}, [[1, 2, 3], [4, 5]]),
     ("slice", [1, 2, 3, 4, 5], (3, None), {}, [[1, 2], [3, 4], [5]]),
     ("slice", [1, 2, 3, 4, 5], (3, 0), {}, [[1, 2], [3, 4], [5, 0]]),
@@ -114,7 +86,7 @@ FILTER_CASES = [
     ("sort", ["b", "A", "c"], (False, True), {}, ["A", "b", "c"]),
     ("sort", PEOPLE, (), {"attribute": "age", "reverse": True}, [PEOPLE[2], PEOPLE[0], PEOPLE[1]]),
     ("sort", PEOPLE, (), {"attribute": "tags,name"}, [PEOPLE[1], PEOPLE[0], PEOPLE[2]]),
-    ("string", 12, (), {}, "12"),
+    ("str", 12, (), {}, "12"),
     ("striptags", "<p>Hi <b>there</b>&amp;  you</p>", (), {}, "Hi there& you"),
     ("sum", [1, 2, 3], (), {}, 6),
     ("sum", PEOPLE, ("age",), {}, 90),
@@ -152,67 +124,51 @@ FILTER_CASES = [
     ids=[case[0] for case in FILTER_CASES],
 )
 def test_filter_matches_jinja(name, value, args, kwargs, expected):
-    actual = getattr(F, name)(copy.deepcopy(value), *args, **kwargs)
+    actual = getattr(F, f"do_{name}")(copy.deepcopy(value), *args, **kwargs)
     assert same(actual, expected), (actual, expected)
 
 
-# The filters of a `jinja2.Environment()`
-JINJA_FILTERS = (
-    "abs", "attr", "batch", "capitalize", "center", "count", "d", "default", "dictsort",
-    "e", "escape", "filesizeformat", "first", "float", "forceescape", "format", "groupby",
-    "indent", "int", "items", "join", "last", "length", "list", "lower", "map", "max",
-    "min", "pprint", "random", "reject", "rejectattr", "replace", "reverse", "round",
-    "safe", "select", "selectattr", "slice", "sort", "string", "striptags", "sum",
-    "title", "tojson", "trim", "truncate", "unique", "upper", "urlencode", "urlize",
-    "wordcount", "wordwrap", "xmlattr",
-)
-
-
-def test_every_jinja_filter_is_present_except_excluded():
-    excluded = {"xmlattr", "pprint", "urlize"}
-    missing = set(JINJA_FILTERS) - excluded - set(F.FILTERS)
-    assert not missing
-
-
-TEST_CASES = [
-    ("odd", 3, (), True), ("odd", 4, (), False), ("even", 4, (), True), ("divisibleby", 9, (3,), True), ("divisibleby", 10, (3,), False),
-    ("none", None, (), True), ("none", 0, (), False), ("boolean", True, (), True), ("boolean", 1, (), False),
-    ("false", False, (), True), ("false", 0, (), False), ("true", True, (), True), ("true", 1, (), False),
-    ("integer", 1, (), True), ("integer", True, (), False), ("integer", 1.0, (), False), ("float", 1.0, (), True), ("float", 1, (), False),
-    ("lower", "abc", (), True), ("lower", "aBc", (), False), ("upper", "ABC", (), True), ("upper", "aBc", (), False),
-    ("string", "x", (), True), ("string", 1, (), False), ("mapping", {}, (), True), ("mapping", [], (), False),
-    ("number", 1.5, (), True), ("number", "1", (), False), ("number", True, (), True),
-    ("sequence", [1], (), True), ("sequence", "ab", (), True), ("sequence", 1, (), False), ("sequence", {"a": 1}, (), True),
-    ("iterable", [1], (), True), ("iterable", 1, (), False), ("callable", len, (), True), ("callable", 1, (), False),
-    ("sameas", None, (None,), True), ("sameas", 1, (1.0,), False), ("escaped", "x", (), False),
-    ("in", 1, ([1, 2],), True), ("in", 3, ([1, 2],), False),
-    ("==", 1, (1,), True), ("eq", 1, (2,), False), ("equalto", "a", ("a",), True), ("!=", 1, (2,), True), ("ne", 1, (1,), False),
-    (">", 2, (1,), True), ("gt", 1, (2,), False), ("greaterthan", 3, (2,), True), (">=", 2, (2,), True), ("ge", 1, (2,), False),
-    ("<", 1, (2,), True), ("lt", 2, (1,), False), ("lessthan", 1, (2,), True), ("<=", 2, (2,), True), ("le", 3, (2,), False),
-    ("filter", "upper", (), True), ("filter", "nope", (), False), ("test", "odd", (), True), ("test", "nope", (), False),
-    ("defined", 1, (), True), ("undefined", 1, (), False),
+# `attr` is not Jinja's: it also reads the items of a dict, follows dotted
+# names, and takes a list of objects or dicts.
+ATTR_CASES = [
+    (types.SimpleNamespace(x=1), ("x",), {}, 1),
+    (types.SimpleNamespace(x=1), ("y",), {}, None),
+    (types.SimpleNamespace(x=1), ("y",), {"default": "?"}, "?"),
+    ({"name": "Ana"}, ("name",), {}, "Ana"),
+    ({"name": "Ana"}, ("age",), {"default": 0}, 0),
+    ({"a": {"b": 1}}, ("a.b",), {}, 1),
+    ("abc", ("nope",), {"default": "?"}, "?"),
+    (b"abc", ("nope",), {"default": "?"}, "?"),
+    (PEOPLE, ("name",), {}, ["Ana", "bob", "Cid"]),
+    (tuple(PEOPLE), ("age",), {}, [30, 25, 35]),
+    ([types.SimpleNamespace(x=1), {"x": 2}, {}], ("x",), {"default": "?"}, [1, 2, "?"]),
+    ([{"a": {"b": 1}}, {"a": {}}], ("a.b",), {"default": 0}, [1, 0]),
+    ([], ("x",), {}, []),
 ]
 
 
-@pytest.mark.parametrize(
-    "name,value,args,expected",
-    TEST_CASES,
-    ids=[case[0] for case in TEST_CASES],
-)
-def test_test_matches_jinja(name, value, args, expected):
-    actual = TESTS[name](value, *args)
+@pytest.mark.parametrize("value,args,kwargs,expected", ATTR_CASES)
+def test_attr(value, args, kwargs, expected):
+    actual = F.do_attr(value, *args, **kwargs)
+    assert type(actual) is type(expected)
     assert actual == expected
 
 
-# The tests of a `jinja2.Environment()`
-JINJA_TESTS = (
-    "!=", "<", "<=", "==", ">", ">=", "boolean", "callable", "defined", "divisibleby",
-    "eq", "equalto", "escaped", "even", "false", "filter", "float", "ge", "greaterthan",
-    "gt", "in", "integer", "iterable", "le", "lessthan", "lower", "lt", "mapping", "ne",
-    "none", "number", "odd", "sameas", "sequence", "string", "test", "true", "undefined",
-    "upper",
-)
+def test_attr_of_a_generator_is_a_list():
+    actual = F.do_attr((item for item in PEOPLE), "name")
+    assert actual == ["Ana", "bob", "Cid"]
 
 
-def test_every_jinja_test_is_present():
-    assert set(JINJA_TESTS) <= set(TESTS)
+def test_map_of_nothing_is_empty():
+    assert list(F.do_map([], "upper")) == []
+    assert list(F.do_map((), "nope")) == []
+
+
+def test_map_with_a_callable():
+    assert list(F.do_map(["a", "b"], str.upper)) == ["A", "B"]
+    assert list(F.do_map([1.26, 2.31], round, 1)) == [1.3, 2.3]
+
+
+def test_map_unknown_filter():
+    with pytest.raises(KeyError, match="Unknown filter 'nope'"):
+        list(F.do_map(["a"], "nope"))

@@ -163,7 +163,7 @@ def test_set_in_a_fill_reads_the_outer_value_first(project):
             "<Box>{% fill s %}{{ x }}{% set x = 2 %}{{ x }}{% endfill %}</Box>{{ x }}"
         ),
     })
-    project.assert_same("page.jx")
+    assert project.render("page.jx") == "121"
 
 
 def test_for_target_in_a_fill_shadows_an_outer_name(project):
@@ -174,7 +174,7 @@ def test_for_target_in_a_fill_shadows_an_outer_name(project):
             "<Box>{% fill s %}{{ n }}{% for n in [1, 2] %}{{ n }}{% endfor %}{% endfill %}</Box>"
         ),
     })
-    project.assert_same("page.jx", n=0)
+    assert project.render("page.jx", n=0) == "012"
 
 
 def test_set_in_a_recursive_loop_reads_the_outer_value_first(project):
@@ -184,7 +184,7 @@ def test_set_in_a_recursive_loop_reads_the_outer_value_first(project):
             "{% for n in tree recursive %}{{ d }}{% set d = n.k %}{{ d }}{{ loop(n.c) }}{% endfor %}{{ d }}"
         ),
     })
-    project.assert_same("page.jx", tree=[{"k": "a", "c": [{"k": "b", "c": []}]}])
+    assert project.render("page.jx", tree=[{"k": "a", "c": [{"k": "b", "c": []}]}]) == "xaxbx"
 
 
 # The module and the catalog

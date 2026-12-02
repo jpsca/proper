@@ -204,3 +204,4 @@ class TurboStream:
 
 
 turbo_stream = TurboStream()
+turbo_stream.__doc__ = TurboStream.__doc__

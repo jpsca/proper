@@ -57,8 +57,10 @@ const
      10: the runtime is `proper.views`.
      11: PURE, the cache of their calls (`_P`), and functions that return
         their one piece of output, without a list.
-     12: the format is VIEWS_FORMAT, and the keys in `_globals` `__views_*__`. *)
-  ModuleFormat = 12;
+     12: the format is VIEWS_FORMAT, and the keys in `_globals` `__views_*__`.
+     13: no tests: `is` is Python's, and the module does not import
+        `proper.views.tests`. *)
+  ModuleFormat = 13;
   (* Taken from $JXC_VERSION when compiling, which Proper's
      `_native/build.py` sets. *)
   CompilerVersion = {$I %JXC_VERSION%};
@@ -417,7 +419,6 @@ begin
     Emit('from proper.views.runtime import UNDEFINED, Attrs, Loop, concat, escape, getattr_, getitem, has_attr, mconcat'#10);
     Emit('from proper.views.runtime import Markup as _M, NO_TAGS as _NO_TAGS, escape_output as _e, invalid_prop as _invalid_prop, merge_attrs as _merge_attrs'#10);
     Emit('from proper.views.filters import FILTERS as _FILTERS, FILTERS_AE as _FILTERS_AE'#10);
-    Emit('from proper.views.tests import TESTS as _TESTS'#10);
     Emit('from proper.views.runtime import pure_call as _pure, pure_set as _pset'#10);
     Emit(#10'_s = str'#10);
     Emit('_lstrip = str.lstrip'#10);

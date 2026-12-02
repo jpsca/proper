@@ -15,7 +15,7 @@ from .numbers import (
     format_scientific,
     format_size,
 )
-from .text import format_list, truncate
+from .text import format_list
 
 
 __all__ = (
@@ -35,5 +35,4 @@ __all__ = (
     "format_scientific",
     "format_size",
     "format_list",
-    "truncate",
 )

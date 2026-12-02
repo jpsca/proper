@@ -56,17 +56,44 @@ myapp/
 │   │       ├── stimulus.js
 │   │       └── turbo.js
 │   └── css/
-│       ├── base.css
+│       ├── _input.css
+│       ├── alerts.css
+│       ├── application.css
 │       ├── buttons.css
 │       ├── email.css
 │       ├── error-page.css
+│       ├── fonts.css
 │       ├── forms.css
-│       ├── globals.css
-│       ├── not-found-page.css
-│       └── reset.css
+│       └── not-found-page.css
 ├── myapp/
-└── storage/
+├── storage/
+└── tailwind.py
 ```
+
+### Tailwind CSS
+
+A new application is ready to use [Tailwind CSS](https://tailwindcss.com), and you don't need Node for it.
+
+- `assets/css/_input.css` is the file you edit. It imports Tailwind and the app's own styles.
+- `assets/css/application.css` is the file the layout links. Tailwind generates it, so don't edit it by hand.
+
+While you work on your views, keep this running in another terminal:
+
+```bash
+uv run tailwind.py
+```
+
+It watches your files and rebuilds `application.css` every time you use a new Tailwind class in a component. To build it once, for example before a deploy, run:
+
+```bash
+uv run tailwind.py --minify
+```
+
+`application.css` is part of your repository, so the application works even if you never run Tailwind, and a deploy has nothing to build.
+
+:::tip
+If a Tailwind class has no effect, check that `tailwind.py` is running. A class is only added to `application.css` when Tailwind finds it in one of your files.
+:::
 
 The convention is one subdirectory per file type (`css/`, `js/`, `images/`, `fonts/`), with a few files at the root: `robots.txt`, `humans.txt`, and the `icon.png`/`icon.svg` favicons the browser looks for. There's also a `500.html` page. The app never uses it: the reverse proxy shows it when the app can't answer at all, for example while it is down or restarting (see [Deployment](/docs/deployment#the-reverse-proxy)).
 

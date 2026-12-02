@@ -2,8 +2,8 @@
 
   Two steps. The parser builds a small tree (TExpr) with Jinja's precedence,
   lowest first:
-    a if b else c, or, and, not, comparisons, + -, ~, * / // %, **, unary,
-    primary . [] (), | filter, is test.
+    a if b else c, or, and, not, comparisons (`is` and `in` included), + -,
+    ~, * / // %, **, unary, primary . [] (), | filter.
   The generator walks the tree and writes Python, resolving each name
   against the scope it is used in:
   - names bound in the template (arguments, set, for targets, content,
@@ -11,9 +11,10 @@
   - `loop` becomes the Python variable of the innermost for loop;
   - a short list of Python builtins passes through;
   - `slot_filled("name")` asks the component whether that slot was filled;
+  - `is_defined(x)` tells whether x exists, without raising if it does not;
   - any other name is a global: `_globals["name"]`.
   Constructs that need to know what their operand is (`x | default`,
-  `x is defined`, `attrs.x`, `{% call f(a) %}`) look at its node. *)
+  `is_defined(x)`, `attrs.x`, `{% call f(a) %}`) look at its node. *)
 unit jxexpr;
 
 {$mode objfpc}{$H+}
@@ -69,7 +70,6 @@ type
     ekSlice,   (* Items[0][Items[1]:Items[2](:Items[3])]; nil parts are empty; Flag: has a step *)
     ekCall,    (* Items[0](Args) *)
     ekFilter,  (* Items[0] | Value(Args) *)
-    ekTest,    (* Items[0] is [not] Value(Args); Flag: negated *)
     ekUnary,   (* Value Items[0], Value is `-` or `+` *)
     ekNot,     (* not Items[0] *)
     ekBinary,  (* Items[0] Value Items[1]: + - * / // % ** and or *)
@@ -97,7 +97,7 @@ type
     Items: array of TExpr;
     Ops: TStringArray;
     Args: array of TCallArg;
-    HasArgs: Boolean; (* ekFilter/ekTest: written with arguments *)
+    HasArgs: Boolean; (* ekFilter: written with arguments *)
     procedure Add(E: TExpr);
   end;
 
@@ -146,7 +146,6 @@ type
     function GenArgs(E: TExpr): string;
     function GenSafe(E: TExpr): string;
     function GenDefined(E: TExpr): string;
-    function GenTest(E: TExpr): string;
     function FilterCall(const Name, Subject, Args: string): string;
     function IsRuntimeObject(E: TExpr): Boolean;
     function IsGlobal(E: TExpr): Boolean;
@@ -154,11 +153,13 @@ type
     function GenPureCall(E: TExpr): string;
     function IsSlotFilled(E: TExpr): Boolean;
     function GenSlotFilled(E: TExpr): string;
+    function IsDefinedCall(E: TExpr): Boolean;
+    function GenDefinedCall(E: TExpr): string;
+    procedure CheckIdentity(E: TExpr);
   public
     UsesLoop: Boolean;
-    (* the expression calls a filter / a test looked up by name *)
+    (* the expression calls a filter looked up by name *)
     UsesFilters: Boolean;
-    UsesTests: Boolean;
     (* set by the caller: the component is compiled with autoescape, so
        `a ~ b` keeps markup, as Jinja's `markup_join` *)
     Autoescape: Boolean;
@@ -202,10 +203,7 @@ type
   end;
 
 const
-  PyBuiltins: array[0..22] of string = ('range', 'dict', 'list', 'tuple', 'set',
-    'len', 'min', 'max', 'sum', 'abs', 'round', 'str', 'int', 'float', 'bool',
-    'zip', 'enumerate', 'sorted', 'reversed', 'isinstance', 'getattr', 'hasattr',
-    'print');
+  PyBuiltins: array[0..1] of string = ('range', 'pow');
 
 implementation
 
@@ -584,6 +582,16 @@ begin
       Next;
       Op := 'not in';
     end
+    else if IsName('is') then
+    begin
+      Op := 'is';
+      Next;
+      if IsName('not') then
+      begin
+        Op := 'is not';
+        Next;
+      end;
+    end
     else
       Break;
     if Result = First then
@@ -594,6 +602,11 @@ begin
     SetLength(Result.Ops, Length(Result.Ops) + 1);
     Result.Ops[High(Result.Ops)] := Op;
     Result.Add(ParseMath1);
+    if (Op = 'is') or (Op = 'is not') then
+    begin
+      CheckIdentity(Result.Items[High(Result.Items) - 1]);
+      CheckIdentity(Result.Items[High(Result.Items)]);
+    end;
   end;
 end;
 
@@ -909,9 +922,6 @@ begin
 end;
 
 function TExprTranslator.ParseFilterExpr(E: TExpr): TExpr;
-var
-  T: TExpr;
-  A: TCallArg;
 begin
   Result := E;
   while True do
@@ -920,37 +930,6 @@ begin
     begin
       Next;
       Result := ParseFilter(Result);
-    end
-    else if IsName('is') then
-    begin
-      T := Node(ekTest, FTokPos);
-      Next;
-      if IsName('not') then
-      begin
-        T.Flag := True;
-        Next;
-      end;
-      if FTokKind <> xkName then
-        Fail(FTokPos, 'Expected a test name after `is`');
-      T.Value := FTokVal;
-      Next;
-      T.Add(Result);
-      (* the argument: `(a, b)`, or a single primary as in `is divisibleby 3` *)
-      T.HasArgs := ParseCallArgs(T);
-      if not T.HasArgs and
-        ((FTokKind in [xkName, xkStr, xkInt, xkFloat]) or IsOp('[') or IsOp('{') or IsOp('('))
-        and not (IsName('else') or IsName('or') or IsName('and') or IsName('if')) then
-      begin
-        if IsName('is') then
-          Fail(FTokPos, 'You cannot chain multiple tests with one `is`');
-        A := Default(TCallArg);
-        A.Kind := akPositional;
-        A.Value := ParsePostfix(ParsePrimary);
-        SetLength(T.Args, 1);
-        T.Args[0] := A;
-        T.HasArgs := True;
-      end;
-      Result := T;
     end
     else
       Break;
@@ -1056,6 +1035,29 @@ begin
   Result := '(' + Gen(E.Args[0].Value) + ' in _fills)';
 end;
 
+(* A call of `is_defined`, unless the template bound that name itself *)
+function TExprTranslator.IsDefinedCall(E: TExpr): Boolean;
+begin
+  Result := IsGlobal(E.Items[0]) and (E.Items[0].Value = 'is_defined');
+end;
+
+(* `is_defined(user)`, `is_defined(user.name)`, `is_defined(data["key"])` *)
+function TExprTranslator.GenDefinedCall(E: TExpr): string;
+begin
+  if (Length(E.Args) <> 1) or (E.Args[0].Kind <> akPositional) then
+    Fail(E.Items[0].Pos, '`is_defined` takes one value: `is_defined(user)`');
+  Result := GenDefined(E.Args[0].Value);
+end;
+
+(* `x is 3` and `x is "a"` compare identity, which is not what they look
+   like, and Python warns about them when it loads the module. *)
+procedure TExprTranslator.CheckIdentity(E: TExpr);
+begin
+  if (E.Kind = ekStr) or
+    ((E.Kind = ekConst) and not InList(E.Value, ['True', 'False', 'None'])) then
+    Fail(E.Pos, '`is` tells whether two values are the same object; compare with `==`');
+end;
+
 (* The arguments of a call as Python. Keyword arguments named like a Python
    keyword (`class=`) travel in a `**{...}`. *)
 function TExprTranslator.GenArgs(E: TExpr): string;
@@ -1105,7 +1107,7 @@ begin
     Result := Gen(E);
 end;
 
-(* `x is defined`, without raising for a missing x. *)
+(* Whether x exists, without raising for a missing x. *)
 function TExprTranslator.GenDefined(E: TExpr): string;
 begin
   if E.Kind = ekName then
@@ -1131,9 +1133,9 @@ begin
     Result := '(' + Gen(E) + ' is not None)';
 end;
 
-(* Filters and tests are looked up by name, in the dict the catalog passes in
-   `_globals` (bound to `_f` / `_t` at the top of the component), so custom
-   ones work and can replace builtin filters. *)
+(* Filters are looked up by name, in the dict the catalog passes in
+   `_globals` (bound to `_f` at the top of the component), so custom ones
+   work and can replace builtin filters. *)
 function TExprTranslator.FilterCall(const Name, Subject, Args: string): string;
 begin
   UsesFilters := True;
@@ -1141,46 +1143,6 @@ begin
   if Args <> '' then
     Result := Result + ', ' + Args;
   Result := Result + ')';
-end;
-
-function TExprTranslator.GenTest(E: TExpr): string;
-var
-  Subject, Arg: string;
-  Negate: Boolean;
-begin
-  Negate := E.Flag;
-  (* tests with a Python equivalent are compiled into it *)
-  if (E.Value = 'defined') or (E.Value = 'undefined') then
-  begin
-    Result := GenDefined(E.Items[0]);
-    if E.Value = 'undefined' then
-      Negate := not Negate;
-  end
-  else
-  begin
-    Subject := Gen(E.Items[0]);
-    Arg := GenArgs(E);
-    case E.Value of
-      'none': Result := '(' + Subject + ' is None)';
-      'in': Result := '(' + Subject + ' in ' + Arg + ')';
-      'callable': Result := 'callable(' + Subject + ')';
-      'sameas': Result := '(' + Subject + ' is ' + Arg + ')';
-      'eq', 'equalto', '==': Result := '(' + Subject + ' == ' + Arg + ')';
-      'ne', '!=': Result := '(' + Subject + ' != ' + Arg + ')';
-      'gt', 'greaterthan', '>': Result := '(' + Subject + ' > ' + Arg + ')';
-      'ge', '>=': Result := '(' + Subject + ' >= ' + Arg + ')';
-      'lt', 'lessthan', '<': Result := '(' + Subject + ' < ' + Arg + ')';
-      'le', '<=': Result := '(' + Subject + ' <= ' + Arg + ')';
-    else
-      UsesTests := True;
-      Result := '_t[' + PyStr(E.Value) + '](' + Subject;
-      if Arg <> '' then
-        Result := Result + ', ' + Arg;
-      Result := Result + ')';
-    end;
-  end;
-  if Negate then
-    Result := '(not ' + Result + ')';
 end;
 
 function TExprTranslator.Gen(E: TExpr): string;
@@ -1246,6 +1208,8 @@ begin
     ekCall:
       if IsSlotFilled(E) then
         Result := GenSlotFilled(E)
+      else if IsDefinedCall(E) then
+        Result := GenDefinedCall(E)
       else if IsPureCall(E) then
         Result := GenPureCall(E)
       else
@@ -1258,7 +1222,6 @@ begin
           Subject := Gen(E.Items[0]);
         Result := FilterCall(E.Value, Subject, GenArgs(E));
       end;
-    ekTest: Result := GenTest(E);
     ekUnary: Result := '(' + E.Value + Gen(E.Items[0]) + ')';
     ekNot: Result := '(not ' + Gen(E.Items[0]) + ')';
     ekBinary: Result := '(' + Gen(E.Items[0]) + ' ' + E.Value + ' ' + Gen(E.Items[1]) + ')';

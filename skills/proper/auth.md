@@ -1,7 +1,7 @@
 ---
 title: Authentication
 description: Auth addon — user registration, login/logout, password reset, session management
-last_verified: 2026-11-22
+last_verified: 2026-11-30
 sources:
   - src/proper/auth
   - src/proper/concerns/authentication.py

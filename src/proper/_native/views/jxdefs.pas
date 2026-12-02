@@ -135,7 +135,7 @@ begin
           'true', 'True': Out.Add('True');
           'false', 'False': Out.Add('False');
           'none', 'None': Out.Add('None');
-          'len', 'max', 'min', 'pow', 'sum',
+          'range', 'pow',
           'if', 'else', 'and', 'or', 'not', 'in', 'is', 'for', 'lambda':
             Out.Add(Name);
         else

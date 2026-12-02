@@ -17,7 +17,7 @@ import babel.numbers as babel_numbers
 from .http import format_locale
 
 
-_HUMAN_SIZE_UNITS = ("Bytes", "KB", "MB", "GB", "TB", "PB", "EB")
+_HUMAN_SIZE_UNITS = ("Bytes", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB")
 _HUMAN_SIZE_BASE = 1024
 _ROUND_MODES = {
     "up": ROUND_UP,

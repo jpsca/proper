@@ -124,11 +124,10 @@ def test_add_filters_and_globals(tmp_path):
 
 
 def test_add_filters_keeps_the_previous_ones(tmp_path):
-    write(tmp_path, {"card.jx": "{{ 'a' | one }}{{ 'b' | two }}{{ 'c' is short }}"})
+    write(tmp_path, {"card.jx": "{{ 'a' | one }}{{ 'b' | two }}"})
     catalog = Catalog(tmp_path, filters={"one": str.upper})
     catalog.add_filters({"two": lambda s: s * 2})
-    catalog.add_tests({"short": lambda s: len(s) < 2})
-    assert catalog.render("card.jx") == "AbbTrue"
+    assert catalog.render("card.jx") == "Abb"
 
 
 def test_add_tags_recompiles(tmp_path):

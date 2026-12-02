@@ -24,7 +24,7 @@ For the asset-delivery side - filename fingerprinting, cache headers, the `route
 
 Jx is a Python component library. A component is a `.jx` file: a small piece of HTML with a header that declares its arguments and dependencies. Components import each other and compose into pages. The output is plain HTML.
 
-If you've used Django or Flask templates, the syntax in the body will feel familiar - Jx uses Jinja's syntax, so `{% if %}`, `{% for %}`, `{{ value }}`, filters, and tests all work. Proper compiles each component to a Python function, so rendering a page is calling plain Python code. The new bits are the header (a few `{# ... #}` directives at the top of the file) and the way components are *invoked* (as HTML tags, not via `{% include %}`).
+If you've used Django or Flask templates, the syntax in the body will feel familiar - Jx uses Jinja's syntax, so `{% if %}`, `{% for %}`, `{{ value }}`, and [many of the filters work](/docs/view_helpers/filters). Proper compiles each component to a Python function, so rendering a page is calling plain Python code. The new bits are the header (a few `{# ... #}` directives at the top of the file) and the way components are *invoked* (as HTML tags, not via `{% include %}`).
 
 Here's the smallest useful Jx component:
 
@@ -161,12 +161,18 @@ Each directive lives on its own line. `#import` takes one component; `#css` and 
 
 ### The Body
 
-After the header, the body uses Jinja's syntax:
+After the header, the body uses a syntax simialr to Jinja's:
 
 - `{{ expression }}` - render a value, escaped (see below).
 - `{% if %}`, `{% for %}` (with `loop`, `else` and `recursive`), `{% set name = value %}`, `{% do %}`, `{% raw %}`, `{% filter %}`.
-- Filters (`{{ name | upper }}`), tests (`{% if x is none %}`), macros (`{% macro foo() %}`), for markup repeated inside one component.
+- Filters (`{{ name | upper }}`) and macros (`{% macro foo() %}`), for markup repeated inside one component.
+- Expressions are written as in Python: `==`, `in`, `not in`, `is`, `is not`, `and`, `or`. `{% if user is none %}` checks for `None`.
 - Proper's block tags: `{% cache %}` (see [Caching](/docs/caching)), `{% frame %}` and `{% stream %}` (see [Turbo](/docs/turbo)).
+- `is_defined(name)` tells whether a variable exists, without an error if it doesn't: `{% if is_defined(sidebar) %}`. It also takes an attribute or an item: `is_defined(user.avatar)`, `is_defined(data["key"])`.
+
+::: warning | Important
+Jinja's tests (`x is odd`, `x is defined`, `x is string`) are not part of Jx in Proper. Write the Python expression instead: `x % 2 == 1`, `is_defined(x)`. The tests of a type (`x is string`, `x is mapping`) have no replacement.
+:::
 
 A few Jinja statements are not available, because components do their job: `{% include %}`, `{% extends %}` and `{% block %}` (use components and layouts), `{% with %}`, `{% call %}`, a `{% set %}` with a body, and `namespace()`.
 
@@ -224,7 +230,7 @@ The opening tag's attributes are the component's arguments. String attributes wo
 Expressions (any Python value) go inside `{{ }}`:
 
 ```html+jinja
-<Card title={{ user.name }} count={{ orders | length }} />
+<Card title={{ user.name }} count={{ orders | len }} />
 ```
 
 Booleans are short-form attributes (no value):
@@ -369,7 +375,7 @@ At the call site, every value form is supported:
 <Card title="Welcome" />
 
 {# Expression: any Python value #}
-<Card title={{ user.name }} count={{ orders | length }} />
+<Card title={{ user.name }} count={{ orders | len }} />
 
 {# Boolean shorthand: present means True #}
 <Card featured />
@@ -1168,7 +1174,6 @@ Global                  | What it does
 `csp_meta_tag`          | Emit the `<meta name="csp-nonce">` tag Turbo reads the nonce from.
 `stream`/`turbo_stream` | Generates a `<turbo-stream>` tag, See [Turbo](/docs/turbo/)
 `frame`/`turbo_frame`   | Generates a `<turbo-frame>` tag, See [Turbo](/docs/turbo/)
-`truncate`              | Shortens a string (also a filter).
 `_` and `format_*`      | Translation and the locale-aware formatters (see below).
 `assets`                | The asset collector (`render`, `render_css`, `render_js`, `collect_css`, `collect_js`).
 

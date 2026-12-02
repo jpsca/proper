@@ -43,9 +43,17 @@ pages = [
         "pages": [
             "jx_components.md",
             "form_rendering.md",
-            "view_helpers.md",
             "stimulus.md",
             "turbo.md",
+            {
+                "title": "View Helpers",
+                "pages": [
+                    "view_helpers.md",
+                    "view_helpers/builtins.md",
+                    "view_helpers/filters.md",
+                    "view_helpers/formatters.md"
+                ]
+            }
         ]
     },
     {
@@ -75,12 +83,6 @@ pages = [
             "debug_toolbar.md",
             "advanced_models.md",
             "api.md",
-        ]
-    },
-    {
-        "title": "API",
-        "pages": [
-            "api/view_helpers.md",
         ]
     },
 ]

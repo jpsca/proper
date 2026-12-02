@@ -1,7 +1,7 @@
 ---
 title: Caching
 description: Server-side caching — configuration, cache store API, fragment caching, HTTP caching
-last_verified: 2026-11-22
+last_verified: 2026-12-02
 sources:
   - src/proper/cache
   - src/proper/tools/cache.py
@@ -231,7 +231,7 @@ Since each entry stores its own `expires_at`, no TTL parameter is needed. This c
 
 ## Fragment Caching
 
-Fragment caching stores rendered HTML blocks so expensive template rendering is skipped on subsequent requests. Use the `{% cache %}` tag in Jinja templates:
+Fragment caching stores rendered HTML blocks so expensive template rendering is skipped on subsequent requests. Use the `{% cache %}` tag in Jx components:
 
 ```html+jinja
 {% cache("sidebar") %}

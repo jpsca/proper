@@ -1,0 +1,139 @@
+@import "tailwindcss";
+@import "./fonts.css";
+@import "./buttons.css";
+@import "./forms.css";
+
+/* `dark:` follows the color mode of the page (`data-theme` on <html>), like
+   `light-dark()` does, and the system's only when no mode is chosen.
+   Tailwind's own `dark:` only looks at the system. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
+
+@layer base {
+  :root { color-scheme: light dark; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  :root[data-theme]:not([data-theme="dark"]) { color-scheme: light; }
+
+  body {
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: none;
+    background: light-dark(var(--color-white), var(--color-zinc-950));
+    color: light-dark(var(--color-zinc-950), var(--color-zinc-50));
+    font-family: var(--font-sans);
+    interpolate-size: allow-keywords;
+    line-height: 1.375;
+    max-inline-size: 100vw;
+    scroll-behavior: auto;
+    text-rendering: optimizeLegibility;
+    text-size-adjust: none;
+  }
+
+  a {
+    text-decoration: none;
+
+    &:not([class]) {
+      color: light-dark(var(--color-blue-600), var(--color-blue-400));
+      text-decoration: underline;
+      text-decoration-skip-ink: auto;
+      text-underline-offset: 2px;
+
+      &:hover {
+        color: light-dark(var(--color-blue-700), var(--color-blue-300));
+        text-decoration: none;
+      }
+    }
+  }
+
+  :is(a, button, input, textarea, select .btn) {
+    transition: 100ms ease-out;
+    transition-property: background-color, border-color, box-shadow, outline;
+    touch-action: manipulation;
+
+    /* Keyboard navigation */
+    &:where(:focus-visible) {
+      border-radius: var(--radius-sm);
+      outline: 3px solid color-mix(in oklch, var(--color-blue-600) 40%, transparent);
+      outline-offset: 0;
+    }
+
+    /* Default disabled styles */
+    &:where([disabled]) {
+      cursor: not-allowed;
+      opacity: 0.5;
+      pointer-events: none;
+    }
+  }
+
+  ::selection {
+    background: light-dark(var(--color-blue-200), var(--color-blue-800));
+  }
+
+  :where(ul, ol):where([role="list"]) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  video {
+    max-inline-size: 100%;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: 1fr 3fr;
+    grid-template-rows: auto;
+  }
+  dt {
+    grid-column-start: 1;
+  }
+  dd {
+    grid-column-start: 2;
+  }
+
+  /* Printing */
+  @page {
+    margin: 1in;
+  }
+  @media print {
+    .no-print {
+      display: none;
+    }
+  }
+
+  /* Turbo */
+  turbo-frame,
+  turbo-stream-channel {
+    display: contents;
+  }
+  .turbo-progress-bar {
+    visibility: hidden;
+  }
+}
+
+@layer components {
+  kbd {
+    border: 1px solid;
+    border-radius: 0.3em;
+    box-shadow: 0 0.1em 0 currentColor;
+    font-family: var(--font-mono);
+    font-size: 0.8em;
+    font-weight: var(--font-weight-semibold);
+    opacity: 0.7;
+    padding: 0 0.4em;
+    text-transform: uppercase;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+  .text-muted {
+    color: light-dark(var(--color-zinc-500), var(--color-zinc-400));
+  }
+}

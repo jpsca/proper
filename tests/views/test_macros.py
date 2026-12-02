@@ -1,5 +1,5 @@
 """
-`{% macro %}`: same output as Jx (Jinja), with and without autoescape.
+`{% macro %}`, with and without autoescape.
 `caller`, `varargs` and `kwargs` are not supported.
 """
 
@@ -9,7 +9,7 @@ from markupsafe import Markup
 from proper.views import Catalog, CompileError
 
 
-@pytest.mark.parametrize("source, kwargs", [
+@pytest.mark.parametrize("source, kwargs, expected, escaped", [
     # the shape of the forms in Proper's guides
     (
         """{# def items, label #}
@@ -24,26 +24,30 @@ from proper.views import Catalog, CompileError
 {% endfor %}
 <template>{{ render_item("", label) }}</template>""",
         {"items": ["a", "<b>"], "label": "Name & <co>"},
+        '<div>\n  <label>Name & <co></label>\n  <input value="a">\n</div>\n\n  <div>\n  <label>Name & <co></label>\n  <input value="<b>">\n</div>\n\n<template><div>\n  <label>Name & <co></label>\n  <input value="">\n</div></template>',
+        '<div>\n  <label>Name &amp; &lt;co&gt;</label>\n  <input value="a">\n</div>\n\n  <div>\n  <label>Name &amp; &lt;co&gt;</label>\n  <input value="&lt;b&gt;">\n</div>\n\n<template><div>\n  <label>Name &amp; &lt;co&gt;</label>\n  <input value="">\n</div></template>',
     ),
-    ("{% macro m(a, b=2) %}{{ a }}{{ b }}{% endmacro %}{{ m(1) }}|{{ m(1, 3) }}|{{ m(b=5, a=1) }}", {}),
-    ("{% macro m(a, b=a ~ '!') %}{{ b }}{% endmacro %}{{ m('<x>') }}", {}),
-    ("{% set s = 'S' %}{% macro m(a=s) %}{{ a }}{% endmacro %}{% set s = 'T' %}{{ m() }}", {}),
-    ("{% set s = 'S' %}{% macro m() %}{{ s }}{% endmacro %}{% set s = 'T' %}{{ m() }}", {}),
-    ("{% macro f(n) %}{{ n }}{% if n %}{{ f(n - 1) }}{% endif %}{% endmacro %}{{ f(3) }}", {}),
-    ("{% macro m(x) %}<b>{{ x }}</b>{% endmacro %}{{ m('<a>') | upper }}{{ m(v) }}", {"v": Markup("<i>")}),
-    ("{% set x = 1 %}{% macro m() %}{{ x }}{% set x = 2 %}{{ x }}{% endmacro %}{{ m() }}{{ x }}", {}),
-    ("{% for i in [1, 2] %}{% macro m() %}{{ loop.index }}{{ i }}{% endmacro %}{{ m() }}{% endfor %}", {}),
-    ("a {%- macro m() -%} x {%- endmacro -%} b{{ m() }}", {}),
-    ("{% macro m(n) %}{% for i in range(n) %}{{ i }}{% endfor %}{% endmacro %}{{ m(3) }}{{ m(2) }}", {}),
-    ("{% macro a() %}[{{ b() }}]{% endmacro %}{% macro b() %}b{% endmacro %}{{ a() }}", {}),
-    ("{% macro m(v) %}{{ v }}{% endmacro %}{% set r = m('<x>') %}{{ r }}{{ r ~ '<y>' }}", {}),
-    ("{% macro m() %}{{ 'x' | shout }}{% endmacro %}{{ m() }}", {}),
+    ("{% macro m(a, b=2) %}{{ a }}{{ b }}{% endmacro %}{{ m(1) }}|{{ m(1, 3) }}|{{ m(b=5, a=1) }}", {}, "12|13|15", None),
+    ("{% macro m(a, b=a ~ '!') %}{{ b }}{% endmacro %}{{ m('<x>') }}", {}, "<x>!", "&lt;x&gt;!"),
+    ("{% set s = 'S' %}{% macro m(a=s) %}{{ a }}{% endmacro %}{% set s = 'T' %}{{ m() }}", {}, "T", None),
+    ("{% set s = 'S' %}{% macro m() %}{{ s }}{% endmacro %}{% set s = 'T' %}{{ m() }}", {}, "T", None),
+    ("{% macro f(n) %}{{ n }}{% if n %}{{ f(n - 1) }}{% endif %}{% endmacro %}{{ f(3) }}", {}, "3210", None),
+    ("{% macro m(x) %}<b>{{ x }}</b>{% endmacro %}{{ m('<a>') | upper }}{{ m(v) }}", {"v": Markup("<i>")}, "<B><A></B><b><i></b>", "<B>&LT;A&GT;</B><b><i></b>"),
+    ("{% set x = 1 %}{% macro m() %}{{ x }}{% set x = 2 %}{{ x }}{% endmacro %}{{ m() }}{{ x }}", {}, "121", None),
+    ("{% for i in [1, 2] %}{% macro m() %}{{ loop.index }}{{ i }}{% endmacro %}{{ m() }}{% endfor %}", {}, "1122", None),
+    ("a {%- macro m() -%} x {%- endmacro -%} b{{ m() }}", {}, "abx", None),
+    ("{% macro m(n) %}{% for i in range(n) %}{{ i }}{% endfor %}{% endmacro %}{{ m(3) }}{{ m(2) }}", {}, "01201", None),
+    ("{% macro a() %}[{{ b() }}]{% endmacro %}{% macro b() %}b{% endmacro %}{{ a() }}", {}, "[b]", None),
+    ("{% macro m(v) %}{{ v }}{% endmacro %}{% set r = m('<x>') %}{{ r }}{{ r ~ '<y>' }}", {}, "<x><x><y>", "&lt;x&gt;&lt;x&gt;&lt;y&gt;"),
+    ("{% macro m() %}{{ 'x' | shout }}{% endmacro %}{{ m() }}", {}, "X!", None),
 ])
-def test_same_as_jx(project, source, kwargs):
+def test_macros(project, source, kwargs, expected, escaped):
+    """`escaped` is the output with autoescape, when it is another."""
     names = ", ".join(sorted(kwargs))
     header = "" if source.startswith("{# def") or not names else f"{{# def {names} #}}"
     project.write({"page.jx": header + source})
-    project.assert_same("page.jx", filters={"shout": lambda s: s.upper() + "!"}, **kwargs)
+    html = project.render("page.jx", filters={"shout": lambda s: s.upper() + "!"}, **kwargs)
+    assert html == (escaped if project.autoescape and escaped else expected)
 
 
 def test_macro_in_a_component_with_fills_and_content(project):
@@ -53,7 +57,11 @@ def test_macro_in_a_component_with_fills_and_content(project):
 {% macro field(form, name) %}<p>{{ name }}: {{ form[name] }}</p>{% endmacro %}
 <Box>{% fill head %}{{ field(form, "title") }}{% endfill %}{{ field(form, "body") }}</Box>""",
     })
-    project.assert_same("page.jx", form={"title": "<T>", "body": "B"})
+    html = project.render("page.jx", form={"title": "<T>", "body": "B"})
+    if project.autoescape:
+        assert html == "<div><p>title: &lt;T&gt;</p><p>body: B</p></div>"
+    else:
+        assert html == "<div><p>title: <T></p><p>body: B</p></div>"
 
 
 def test_parameter_named_like_an_argument(project):
@@ -61,7 +69,7 @@ def test_parameter_named_like_an_argument(project):
     project.write({
         "page.jx": """{# def form #}{% macro show(form) %}[{{ form }}]{% endmacro %}{{ show("inner") }}{{ form }}""",
     })
-    project.assert_same("page.jx", form="outer")
+    assert project.render("page.jx", form="outer") == "[inner]outer"
 
 
 def test_missing_argument_is_an_error(tmp_path):

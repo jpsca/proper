@@ -1,7 +1,7 @@
 ---
 title: Application
 description: App layout, request lifecycle, the `current` context, configuration, lifecycle hooks, static assets, debug error pages, debug toolbar
-last_verified: 2026-11-22
+last_verified: 2026-11-30
 sources:
   - src/proper/app.py
   - src/proper/core
@@ -75,6 +75,7 @@ tests/                    # Test suite
 deploy/nginx.conf         # Reverse proxy config (see deployment.md)
 log/                      # Log files
 workers.py                # Huey consumer entry point
+tailwind.py               # Builds assets/css/application.css with Tailwind (see frontend.md)
 Dockerfile, compose.yml   # Container build and services
 .env.example              # Environment variables to copy to .env
 ```

@@ -1,7 +1,7 @@
 ---
 title: Jx Components
 description: Component template system — syntax, imports, props, content and slots, attrs, component assets, SVG icons
-last_verified: 2026-11-30
+last_verified: 2026-12-02
 sources:
   - src/proper/views
 ---
@@ -10,11 +10,19 @@ sources:
 
 Jx is a component-based template system with Jinja's syntax. Components are `.jx` files with explicit imports, prop declarations, and an HTML-like call syntax. Proper compiles each component to a Python function at startup, with its own compiler (`jxc`, in `proper/_native/`; the runtime is `proper.views`).
 
-**Syntax available:** `{{ }}`, `if`/`elif`/`else`, `for` (with `loop`, `else`, `recursive`), `set name = value`, `do`, `raw`, `filter`, `macro`, Jinja's builtin filters (except `xmlattr`, `pprint`, `urlize`) and tests, custom filters and tests, and block tags: Proper's `{% cache %}`, `{% frame %}`, `{% stream %}`.
-**Not available:** `include`, `extends`, `block` (use components and layouts), `with`, `call`, block `set`, `namespace()`, imports with a `@prefix/`, Jinja extensions.
+**Syntax available:** `{{ }}`, `if`/`elif`/`else`, `for` (with `loop`, `else`, `recursive`), `set name = value`, `do`, `raw`, `filter`, `macro`, filters (see **Filters**), custom filters, and block tags: Proper's `{% cache %}`, `{% frame %}`, `{% stream %}`.
+**Not available:** Jinja's tests (`x is odd`, `x is defined`: see **Expressions**), `include`, `extends`, `block` (use components and layouts), `with`, `call`, block `set`, `namespace()`, imports with a `@prefix/`, Jinja extensions.
+
+**Filters:** `abs`, `attr`, `batch`, `capitalize`, `default`, `dictsort`, `enumerate`, `escape` (`e`), `first`, `float`, `forceescape`, `groupby`, `indent`, `int`, `join`, `last`, `len`, `list`, `lower`, `map`, `max`, `min`, `random`, `range`, `replace`, `reverse`, `round`, `safe` (`s`), `slice`, `sort`, `str`, `striptags`, `sum`, `title`, `tojson`, `trim`, `truncate`, `unique`, `upper`, `urlencode`, `wordcount`, `wordwrap`, `zip`, plus the app's own ([reference/jx_catalog.md](reference/jx_catalog.md)). A filter that doesn't exist is a `KeyError` of its name at render time. Most work as Jinja's; the differences:
+- Named as in Python: `x | len` (not `length`, `count`), `x | str` (not `string`).
+- Not Jinja's: `x | enumerate` (`enumerate(1)` starts at 1), `n | range` (`a | range(b)`), `a | zip(b)`.
+- Jinja's that don't exist: `d` (write `default`), `items` (`x.items()`), `center` (`x.center(80)`), `format` (`"{}".format(a)`), `filesizeformat` (`format_size`), `select`, `reject`, `selectattr`, `rejectattr` (an `{% if %}` in the loop, or filter in the controller), `xmlattr`, `pprint`, `urlize`.
+- `attr` does more: `x | attr("a.b", default="?")` reads an attribute or item of an object or dict, following the dots; with a list or any other iterable that is not a string or a dict, it returns the list of each one's value (`users | attr("name") | join(", ")`).
+- `map` only applies a filter to each item, given by name or as a callable the component has (a global, an argument): `x | map("upper")`, `x | map(fn, 2)`. It has no `attribute=`: use `attr`.
 
 **Escaping:** `{{ }}` escapes in `.jx`, `.html.jx` and `.xml.jx` files, unless the value is markup (a component's output, `attrs.render()`, form fields, `| safe`). Other files (`.txt.jx`, `.json.jx`) render values as they are.
-**Names:** a name that is not an argument, a `set` variable, a loop variable or a global is a `KeyError` (with a note saying where it was looked for), except in `| default(...)` and `is defined`. These Python builtins need no global: `range`, `dict`, `list`, `tuple`, `set`, `len`, `min`, `max`, `sum`, `abs`, `round`, `str`, `int`, `float`, `bool`, `zip`, `enumerate`, `sorted`, `reversed`, `isinstance`, `getattr`, `hasattr`, `print`; an argument or a `set` variable with one of those names replaces it, a global doesn't. Arguments that the `{#def}` doesn't declare are only in `attrs`. A `set` of a new name inside a `for` is not visible after the loop; a `set` of a name that already exists changes it (there is no loop scope, unlike Jinja). Inside a `{% fill %}`, a macro or a block tag's body, a `set` never changes the outer value.
+**Expressions:** `is` and `is not` are Python's (identity), with the precedence of a comparison: `x is none`, `a is not b`. With a number or a string (`x is 3`, `x is "a"`) it is a compile error: use `==`. There are no tests: `x is odd` compares `x` with a variable named `odd`. Write `x % 2 == 1`, `x in items`. `is_defined(x)` tells whether a name exists (`"x" in` the globals; always true for an argument or a `set` variable), `is_defined(obj.attr)` and `is_defined(obj[key])` whether the attribute or item does, none of them raising if it doesn't (`obj` itself has to exist: if it doesn't, it is the `KeyError` of any other name); any other expression is evaluated and compared with `None`. Like `slot_filled`, it is part of the syntax, not a global: one positional argument (anything else is a compile error), and a name the template binds itself replaces it.
+**Names:** a name that is not an argument, a `set` variable, a loop variable or a global is a `KeyError` (with a note saying where it was looked for), except in `| default(...)` and `is_defined(...)`. `range` and `pow` are the only Python builtins that need no global; any other (`len`, `str`, `isinstance`...) is a name like the rest, so use a filter (`items | len`, `x | str`) or add it to the globals. An argument or a `set` variable named `range` or `pow` replaces it, a global doesn't. Arguments that the `{#def}` doesn't declare are only in `attrs`. A `set` of a new name inside a `for` is not visible after the loop; a `set` of a name that already exists changes it (there is no loop scope, unlike Jinja). Inside a `{% fill %}`, a macro or a block tag's body, a `set` never changes the outer value.
 
 Component JavaScript is a Stimulus controller declared with `{#js #}`, never inline vanilla JavaScript: see [frontend.md, Stimulus](frontend.md#stimulus). The standalone `jx` skill, when installed, has UI component patterns (buttons, modals, dropdowns); its library mechanics (`jx.Catalog`) are the standalone package's, while a Proper app uses `app.catalog` ([reference/jx_catalog.md](reference/jx_catalog.md)).
 
@@ -140,7 +148,7 @@ Use `{#def ...#}` at the top of a component:
 - `title` — required (no default)
 - `count` — optional (defaults to `0`)
 
-Defaults are Python expressions: strings, numbers, booleans, lists, dicts, etc. They can't use globals or other names, except `len`, `max`, `min`, `pow` and `sum` (a compile error). A default that is not a plain literal (`tags=[]`, `config={"a": [1]}`) is **evaluated again at every render**, so it is never shared between renders, nested values included.
+Defaults are Python expressions: strings, numbers, booleans, lists, dicts, etc. They can't use globals or other names, except `range` and `pow` (a compile error). A default that is not a plain literal (`tags=[]`, `config={"a": [1]}`) is **evaluated again at every render**, so it is never shared between renders, nested values included.
 
 For components with many arguments, `{#def}` can span multiple lines:
 
@@ -176,7 +184,7 @@ When the views compile, each component call is checked against the component's s
 **Expressions** use `{{ }}`:
 
 ```html+jinja
-<Card user={{ current_user }} count={{ items | length }} active={{ true }} />
+<Card user={{ current_user }} count={{ items | len }} active={{ true }} />
 ```
 
 Lists, dicts, and other Python literals work as expressions:
