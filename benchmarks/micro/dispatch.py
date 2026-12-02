@@ -52,7 +52,7 @@ class ItemsController(Controller):
         self.response.headers["vary"] = "Accept"
 
     def show(self):
-        pass
+        self.item = 7
 
 
 def make_app(views: Path) -> App:
