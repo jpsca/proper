@@ -42,7 +42,7 @@ And here's a page that uses it:
 
 ```html+jinja
 {# myapp/views/home/show.jx #}
-{#import "components/card.jx" as Card #}
+{#import "components/card.jx" #}
 
 <Card title="Welcome">
   Glad you're here.
@@ -101,7 +101,7 @@ The convention is one folder per "kind" of template:
 - **`emails/`** - templates rendered by mailers, not by HTTP requests.
 - **Anywhere else** - feel free to add subdirectories like `components/`, `forms/`, `widgets/` for organizing your own components.
 
-File names are **lowercase, snake_case, with the `.jx` extension**: `card.jx`, `nav_item.jx`, `pricing_table.jx`. The component is *invoked* with the name you give it in the `{#import #}` (`as Card`), PascalCase by convention (`<Card>`, `<NavItem>`, `<PricingTable>`); only the uppercase first letter is required.
+File names are **lowercase, snake_case, with the `.jx` extension**: `card.jx`, `nav_item.jx`, `pricing_table.jx`. The component is *invoked* with a tag named after its file, in PascalCase: `<Card>`, `<NavItem>`, `<PricingTable>`.
 
 :::note | What about `.html`?
 Jx files use `.jx` rather than `.html` so editors and bundlers don't try to format them as HTML. The body is HTML; the header is not. Treating the whole file as plain HTML usually breaks the directives at the top.
@@ -121,7 +121,7 @@ A complete component, with every directive used at least once:
 
 ```html+jinja
 {# myapp/views/components/card.jx #}
-{#import "icons/star.jx" as Star #}
+{#import "icons/star.jx" #}
 {#css "card.css" #}
 {#js "card.js" #}
 {#def title, badge=None, size="md" #}
@@ -153,8 +153,8 @@ The order doesn't matter; each directive can appear multiple times; you can omit
 Each directive lives on its own line. `#import` takes one component; `#css` and `#js` can list several files, separated by commas:
 
 ```html+jinja
-{#import "icons/star.jx" as Star #}
-{#import "icons/warning.jx" as Warning #}
+{#import "icons/star.jx" #}
+{#import "icons/warning.jx" #}
 {#css "card.css", "card-anim.css" #}
 {#js "card.js" #}
 ```
@@ -200,12 +200,20 @@ Three steps: import, invoke, optionally pass content.
 ### Import It
 
 ```html+jinja
-{#import "components/card.jx" as Card #}
+{#import "components/card.jx" #}
 ```
 
-The path is relative to the catalog root (`myapp/views/`). The `as` name is what you'll use in the body - usually the PascalCase form of the file name, but anything that's a valid identifier works.
+The path is relative to the catalog root (`myapp/views/`). The import gives you a tag named after the file, in PascalCase: `components/card.jx` is `<Card>`, and `components/user_card.jx` is `<UserCard>`. The folders are not part of the name.
 
-Imports are stored in a dict keyed by the `as` name, so importing the same component under two different `as` names produces two independent, both-usable entries. Reusing the *same* `as` name is a compile error (`Duplicate import alias`). Either way, Jx scopes imports to the file that declared them, so names never leak between files.
+To use another name, add `as Name`:
+
+```html+jinja
+{#import "layouts/app.jx" as Layout #}
+```
+
+That is how a page calls its layout `<Layout>` instead of `<App>`. You also need it to import two components whose files have the same name, because two imports with the same name are a compile error. The name must start with an uppercase letter.
+
+Imports belong to the file that declares them, so names never leak between files.
 
 ### Invoke It
 
@@ -243,7 +251,7 @@ That last form is the same as `featured={{ True }}`.
 
 ### The PascalCase Convention
 
-A component file is `lowercase_snake.jx`; the tag name is PascalCase. Two-word names follow the same rule:
+A component file is `lowercase_snake.jx`; the tag name is PascalCase. The import makes it from the file name: each word starts with an uppercase letter, and the `_` are removed (a `-` works the same way):
 
 ```
 file: nav_item.jx       → tag: <NavItem>
@@ -251,7 +259,9 @@ file: pricing_table.jx  → tag: <PricingTable>
 file: app_layout.jx     → tag: <AppLayout>
 ```
 
-The tag name is the `as` of the import, and the uppercase first letter is how Jx's parser distinguishes a component invocation from a regular HTML tag (which is always lowercase). `<navItem>` won't work.
+The file name before its first dot is what counts, so `sitemap.xml.jx` is `<Sitemap>`. A file whose name can't be a tag, like `404.jx`, needs an `as Name`.
+
+The uppercase first letter is how Jx's parser distinguishes a component invocation from a regular HTML tag (which is always lowercase). `<navItem>` won't work.
 
 ---
 
@@ -264,9 +274,9 @@ The `#import` directive accepts three path forms.
 Absolute paths resolve from the catalog root (`myapp/views/`):
 
 ```html+jinja
-{#import "components/card.jx" as Card #}
-{#import "icons/star.jx" as Star #}
-{#import "nav.jx" as Nav #}
+{#import "components/card.jx" #}
+{#import "icons/star.jx" #}
+{#import "nav.jx" #}
 ```
 
 This is the form you'll use most often. It works regardless of where the importing file lives.
@@ -277,7 +287,7 @@ Relative paths start with `./` or `../` and resolve against the *current file's*
 
 ```html+jinja
 {# inside myapp/views/card/edit.jx #}
-{#import "./form.jx" as Form #}
+{#import "./form.jx" #}
 ```
 
 `./form.jx` is `myapp/views/card/form.jx` - the form partial that lives next to the edit page.
@@ -732,7 +742,7 @@ Sometimes a component is mostly a wrapper around another. The wrapper wants to f
 
 ```html+jinja
 {# component: link_button.jx #}
-{#import "components/button.jx" as Button #}
+{#import "components/button.jx" #}
 {#def href, label #}
 
 <a href="{{ href }}">
@@ -745,8 +755,8 @@ Passing `attrs={{ attrs }}` hands the full collected attribute bag to the child 
 The application's own `app.jx` layout uses this pattern to forward attrs down to `base.jx`:
 
 ```html+jinja
-{#import "nav.jx" as Nav #}
-{#import "flashes.jx" as Flashes #}
+{#import "nav.jx" #}
+{#import "flashes.jx" #}
 {#import "./base.jx" as Layout #}
 
 <Layout attrs={{ attrs }}>
@@ -1008,8 +1018,8 @@ A simplified version of the generated `app.jx`:
 
 ```html+jinja
 {# myapp/views/layouts/app.jx #}
-{#import "nav.jx" as Nav #}
-{#import "flashes.jx" as Flashes #}
+{#import "nav.jx" #}
+{#import "flashes.jx" #}
 {#import "./base.jx" as Layout #}
 
 <Layout attrs={{ attrs }}>
@@ -1083,11 +1093,11 @@ Add a layout file to `views/layouts/` and pages can import it instead of (or alo
 
 ```html+jinja
 {# myapp/views/layouts/admin.jx #}
-{#import "nav_admin.jx" as AdminNav #}
+{#import "nav_admin.jx" #}
 {#import "./base.jx" as Layout #}
 
 <Layout attrs={{ attrs }}>
-  <AdminNav />
+  <NavAdmin />
   <main class="Admin">{{ content }}</main>
 </Layout>
 ```
@@ -1099,7 +1109,7 @@ Admin pages then do `{#import "layouts/admin.jx" as Layout #}` instead of import
 Layouts are regular components, so any Jinja control flow works. A common pattern is to skip the navigation when there's no current user:
 
 ```html+jinja
-{#import "nav.jx" as Nav #}
+{#import "nav.jx" #}
 {#import "./base.jx" as Layout #}
 
 <Layout attrs={{ attrs }}>
@@ -1113,7 +1123,7 @@ Layouts are regular components, so any Jinja control flow works. A common patter
 Or a "minimal" mode the page can opt into via a prop:
 
 ```html+jinja
-{#import "nav.jx" as Nav #}
+{#import "nav.jx" #}
 {#import "./base.jx" as Layout #}
 {#def minimal=False #}
 
@@ -1304,5 +1314,5 @@ In `DEBUG`, the errors are logged and the app starts anyway; each error shows wh
 
 This guide focuses on the day-to-day surface: writing components, using them, and the way Proper hooks into Jx. A few topics are deliberately left out.
 
-- **The Catalog API.** Proper sets up the catalog (`app.catalog`) automatically, registers your `views/` folder, and adds the globals and tags discussed above. It is a `proper.views.Catalog`, whose methods are documented in its docstrings.
+- **The Catalog API.** Proper sets up the catalog (`app.catalog`) automatically, registers your `views/` folder, and adds the globals and tags discussed above. It is a `jx.Catalog`, whose methods are documented in its docstrings.
 - **Form rendering.** The `<Form>` component, render helpers like `field.label()` and `field.text_input()`, and the wire format for submitted data are covered in the [Rendering Forms guide](/docs/form_rendering).

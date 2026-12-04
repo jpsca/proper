@@ -1,4 +1,4 @@
-{#import "flashes.jx" as Flashes #}
+{#import "flashes.jx" #}
 {#import "./base.jx" as Layout #}
 {#css "css/auth.css" #}
 

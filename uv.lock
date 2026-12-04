@@ -488,14 +488,18 @@ wheels = [
 
 [[package]]
 name = "jx"
-version = "0.13.0"
+version = "1.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "jinja2" },
+    { name = "markupsafe" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/48/43/73d97db28c26009a7615a2b50518976fd94fffcf78ce8519ad0f00c2b0b4/jx-0.13.0.tar.gz", hash = "sha256:b77c43fd6807e8c68eabd535be3d236242c4fbcb63005b48a1508bf974709dcf", size = 45038, upload-time = "2026-08-08T14:43:45.866Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6e/f5/af543423443e746da8c44c604a45fabfbd957a12741dd7e69bcdd9e6be65/jx-1.0.0.tar.gz", hash = "sha256:9b33dfe2d6ef4317d00b0e98d182fe3b959198e94c22f99471a7114a76dea6ef", size = 98718, upload-time = "2026-12-04T15:50:31.662Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/92/c2/45b8a109467dcfa5881ede828d5bdcdbe1630bab2d192262ad9fcaa64b42/jx-0.13.0-py3-none-any.whl", hash = "sha256:1ac6d20363b7ff7b1cab84c2135a0457bbbc9476373ffd6c42005775c567e562", size = 27861, upload-time = "2026-08-08T14:43:44.74Z" },
+    { url = "https://files.pythonhosted.org/packages/a0/af/47862b2749a05c5191c3e0f5117905c7e9762eaa32ebd197598e0a748d1e/jx-1.0.0-py3-none-macosx_10_13_x86_64.whl", hash = "sha256:397ad32b24c4150e1c3d55a23262191e47f5686df8cb575b75e17905441836e2", size = 329499, upload-time = "2026-12-04T15:50:26.572Z" },
+    { url = "https://files.pythonhosted.org/packages/b8/79/b76b6e0da5b94d8033889116adb8ca9bd333b93c6d0365e8ca8a8fe2aedf/jx-1.0.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:4617db6274b057d5d6d08b96ac091cc063dc19c76e3f598699d0e493cc8b5bfb", size = 316188, upload-time = "2026-12-04T15:50:27.7Z" },
+    { url = "https://files.pythonhosted.org/packages/74/43/16821234fe881091e562c1076aec9119b197a29c80ecc9d025b33d63e0cb/jx-1.0.0-py3-none-manylinux_2_17_aarch64.whl", hash = "sha256:c6aa63f8bb96d56687b79d83d70e333ca4a65ec6cbc7ce7b319cdd31466bd55a", size = 248913, upload-time = "2026-12-04T15:50:28.888Z" },
+    { url = "https://files.pythonhosted.org/packages/b7/1c/1676cedb96912ddb2d27d00649678df248a936e0686fe4fe18728eb2ab79/jx-1.0.0-py3-none-manylinux_2_17_x86_64.whl", hash = "sha256:9d1193c94f0c0e9bba3119b814b8a091e5df83fb8955d4aac847141be5fae120", size = 254457, upload-time = "2026-12-04T15:50:29.916Z" },
+    { url = "https://files.pythonhosted.org/packages/c9/7a/3d4808b580346194951a9be50de13fccab73a9d2e8d0fb01e41922b9ddeb/jx-1.0.0-py3-none-win_amd64.whl", hash = "sha256:3b840e5645bc747bb7049117adac7baf1f90ca3843abf336b9bf8ce7439af7ab", size = 275783, upload-time = "2026-12-04T15:50:30.868Z" },
 ]
 
 [[package]]
@@ -718,7 +722,7 @@ wheels = [
 
 [[package]]
 name = "proper"
-version = "0.54.0"
+version = "0.55.0"
 source = { editable = "." }
 dependencies = [
     { name = "babel" },
@@ -728,6 +732,7 @@ dependencies = [
     { name = "huey" },
     { name = "inflection" },
     { name = "isort" },
+    { name = "jx" },
     { name = "markupsafe" },
     { name = "peewee" },
     { name = "proper-cli" },
@@ -777,6 +782,7 @@ requires-dist = [
     { name = "huey", specifier = ">=3.4,<4" },
     { name = "inflection", specifier = ">=0.5.1" },
     { name = "isort", specifier = "~=5.0" },
+    { name = "jx", specifier = ">=1.0.0" },
     { name = "markupsafe", specifier = ">=2.0" },
     { name = "peewee", specifier = ">=4.5.1,<5" },
     { name = "proper-cli", specifier = ">=2.1.0" },
@@ -796,7 +802,7 @@ dev = [
     { name = "tox-uv", specifier = ">=1.33.1" },
     { name = "ty", specifier = ">=0.0.1a24" },
 ]
-docs = [{ name = "writeadoc", specifier = ">=0.28.0" }]
+docs = [{ name = "writeadoc", specifier = ">=0.30.0" }]
 test = [
     { name = "boto3", specifier = ">=1.35.71" },
     { name = "itsdangerous", specifier = ">=2.2" },
@@ -1372,20 +1378,18 @@ wheels = [
 
 [[package]]
 name = "writeadoc"
-version = "0.28.0"
+version = "0.30.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "docstring-parser" },
     { name = "hecto" },
-    { name = "jinja2" },
     { name = "jx" },
     { name = "mistune" },
     { name = "pygments" },
     { name = "strictyaml" },
-    { name = "ty" },
     { name = "watchdog" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/41/74/dfc56ec20ee6398ffe60ed6628905ebb0ac3cb2f0345115e39eaae7504e1/writeadoc-0.28.0.tar.gz", hash = "sha256:e23912ed6333aac07647fba32a97f43147fb5196d7457395ed8962dc8fe5fa4d", size = 415703, upload-time = "2026-08-10T03:20:25.72Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9c/d2/704d597d0ce8dbb2e9f1423877555932ff3945b50c12d975700197dbd548/writeadoc-0.30.0.tar.gz", hash = "sha256:5b9be5ed41c04e251e61296ced6130eb4c02c27b94df5fee837e4b7dd953091f", size = 416196, upload-time = "2026-12-04T03:32:29.837Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/90/7d/256167e7065f79c1e8a69222b70bbf186db10a8ec2d9dc29f2ec597310d8/writeadoc-0.28.0-py3-none-any.whl", hash = "sha256:9094952aaa5b312f6b25610086ca33fa0508a47b85aabca5cda57b9a822a78d1", size = 414176, upload-time = "2026-08-10T03:20:24.505Z" },
+    { url = "https://files.pythonhosted.org/packages/1e/ee/ad14640ea8bd61dd63c1499f7c27142dd7078322bab14b559d96ada74532/writeadoc-0.30.0-py3-none-any.whl", hash = "sha256:5787aa59ad629f66c49157bfb4315fa5583a0c7ff28cb04ac925f7fb3f55e0c6", size = 414637, upload-time = "2026-12-04T03:32:28.454Z" },
 ]

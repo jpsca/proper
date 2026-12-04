@@ -1,6 +1,6 @@
 {#import "layouts/app.jx" as Layout #}
 [%- if "delete" in actions %]
-{#import "form.jx" as Form #}
+{#import "form.jx" #}
 [%- endif %]
 [% if member_def %]
 {#def [[ member_def ]] #}

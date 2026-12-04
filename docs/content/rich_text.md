@@ -137,8 +137,8 @@ class PostForm(f.Form):
 Finally you need to render the editor. The addon created a component for it, you just have to import it and use it:
 
 ```python {title="views/post/form.jx" hl_lines="2 14"}
-{#import "form.jx" as Form #}
-{#import "rich_text_editor.jx" as RichTextEditor #}
+{#import "form.jx" #}
+{#import "rich_text_editor.jx" #}
 {#js "js/nestedform.js" #}
 {#def form, action='', method='post' #}
 
@@ -264,7 +264,7 @@ Depending on where you are using the editor, you might want to disable some feat
 At minimum, you render the editor component like this:
 
 ```html+jinja
-{#import "rich_text_editor.jx" as RichTextEditor #}
+{#import "rich_text_editor.jx" #}
 
 <RichTextEditor field={{ form.myfield }}></RichTextEditor>
 ```

@@ -1,4 +1,4 @@
-{#import "form.jx" as Form #}
+{#import "form.jx" #}
 
 {#js "js/nestedform.js" #}
 

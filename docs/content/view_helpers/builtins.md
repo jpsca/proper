@@ -20,6 +20,8 @@ Numbers: {{ range(6) | join(", ") }}
 Result: {{ pow(4) }}
 ```
 
+---
+
 ## Builtin globals
 
 ### app
@@ -28,7 +30,7 @@ The instance of your application.
 
 ### current
 
-The `current` object. Use it to access things like the logged user (`current.user`) or the detected locale (`current.locale`) or timezone (`current.timezone`)
+The `current` object. Use it to access things like the current request, the flash messages from said request (`current.request.flashes`), the logged user (`current.user`) or the detected locale (`current.locale`) or timezone (`current.timezone`)
 
 ---
 
@@ -66,6 +68,13 @@ dom_id(Post)            # => "post"
 dom_id(Post, "custom")  # => "post_custom"
 ```
 
+With `random=True` the id ends with a different random text each time. Use it for an element that needs an id nobody else has to know, like an input and its label:
+
+```python
+dom_id("input", "email", random=True)  # => "input_email_3f2a9c1b04d7"
+dom_id(random=True)                    # => "id_3f2a9c1b04d7"
+```
+
 ### is_defined
 
 Returns `True` if a variable is available in the component, without an error if it doesn't.
@@ -91,81 +100,21 @@ Asks the component whether that slot was filled.
 
 ### url_for
 
-Builds a URL for the route with the given name, filling in placeholders
-with the given kwargs or with attributes of the given object.
-
-```python
-url_for("Page.show", object=page)
-# => "/pages/123"
-
-url_for("Page.show", page_id=123, _anchor="section1")
-# => "/pages/123#section1"
-
-# The host is determined by the route's host constraint
-# or by the application's default host.
-url_for("Page.show", page_id=123, _full=True)
-# => "http://www.example.com/pages/123"
-```
-
-The URL is percent-encoded, so pass the values as they are, not encoded (an encoded
-`"a%20b"` would become `a%2520b`). In the path, every character is encoded except
-letters, digits, `-._~` and `/:@!$&'()*+,;=`; the arguments that are not placeholders
-become the query string, encoded as a form (a space is `+`, a `/` is `%2F`). Each
-placeholder value must match the placeholder's format as a whole, or `url_for` raises
-`BadRoutePlaceholder`: `"42abc"` is not an `<int>`, a value with a `/` fits only a
-format that accepts it, such as `<path>`, and a value can't make a `.` or `..` segment
-(`"."` or `".."` for `/files/:name`), which browsers remove. The `_anchor` is
-percent-encoded as the path is (a `?` stays as it is). See
-[Values Are Checked and Percent-Encoded](/docs/routing#values-are-checked-and-percent-encoded).
+::: api proper.router.BaseRouter.url_for
+:show_name: false
+:::
 
 ### url_is
 
-Tells if the URL for the given route name and parameters is the same as the current URL
-as reported by `current.request.path`.
-This is useful for things like active links in navigation bars.
-
-Only the paths are compared, percent-decoded and without trailing slashes: the query
-string and the `#fragment` are ignored, on both sides. Query parameters given to
-`url_is` are ignored too, so `url_is("Photo.index", page=2)` is `True` on any page of
-`/photos`.
-
-If a current URL is not given, it defaults to `current.request.path`.
-This is useful if you want to compare to a different URL than the current
-request's path, for example when you are building a link to a section in the
-same page and want to compare against that URL instead. `curr_url` is a URL as in
-a link, percent-encoded (`/tags/a%20b`):
-
-```python
-url_is("Page.show", page_id=123, curr_url="/pages/123#section1")
-# => True
-
-url_is("Page.show", page_id=123, curr_url="/pages/123?tab=photos")
-# => True
-
-url_is("Page.show", page_id=123, curr_url="/pages")
-# => False
-```
+::: api proper.router.BaseRouter.url_is
+:show_name: false
+:::
 
 ### url_startswith
 
-Tells if the current URL, as reported by `current.request.path`, starts with the URL
-for the given route name and parameters, segment by segment (`/photography` does not
-start with `/photo`). Paths are compared as in `url_is`.
-This is useful for things like active links to sections in navigation bars.
-
-```python
-url_startswith("Page.show", page_id=123, curr_url="/pages/123#section1")
-# => True
-
-url_startswith("Page.show", page_id=123, curr_url="/pages/123/edit")
-# => True
-
-url_startswith("Page.show", page_id=123, curr_url="/pages/")
-# => False
-```
-
-Every path starts with the URL of a route at `/`, so for a "Home" link use `url_is`.
-
+::: api proper.router.BaseRouter.url_startswith
+:show_name: false
+:::
 
 ---
 

@@ -11,7 +11,9 @@ import typing as t
 from importlib import import_module
 from pathlib import Path
 
-from . import _native, pipeline, status, tools, views
+import jx
+
+from . import _native, pipeline, status, tools
 from .channels import BaseCable
 from .cli.app_cli import get_cli
 from .compile import install
@@ -117,7 +119,7 @@ class App(AppWsgi):
     CLI: "type[Cli]"
     # The signing of `dumps` and `loads`, per salt
     _signings: "dict[str | None, _native.Signing]"
-    catalog: views.Catalog
+    catalog: jx.Catalog
 
     pipeline: tuple[types.FunctionType, ...] = (
         pipeline.check_host,
@@ -221,7 +223,7 @@ class App(AppWsgi):
         """Take now every decision about dispatching that does not depend on
         the request, and compile every view (see `proper.compile`). Raises
         `LoweringError` for a callback that names a method its controller
-        does not have, and, outside of debug mode, `proper.views.CompileError`
+        does not have, and, outside of debug mode, `jx.CompileError`
         listing every view that does not compile; in debug mode those errors
         are logged, and each shows when its view is rendered."""
         install(self, strict=not self.config.DEBUG)

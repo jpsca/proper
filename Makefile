@@ -1,6 +1,7 @@
 .PHONY: install
 install:
 	uv sync --all-groups
+	uv pip install -e .
 
 .PHONY: native
 native:
@@ -51,6 +52,9 @@ docs-build:
 docs-deploy:
 	rm -rf docs/build
 	uv run python docs/docs.py build
-	zip -r docs/build/skill.zip skills/proper -x "*.DS_Store"
+	# The zip starts as the Jx skill, which the Proper skill refers to for
+	# the syntax of the views; the Proper skill is added to it
+	curl -fsSL https://jx.scaletti.dev/skill.zip -o docs/build/skill.zip
+	cd skills && zip -r ../docs/build/skill.zip proper -x "*.DS_Store"
 	cp proper.svg docs/build/
 	rsync --recursive --delete --progress docs/build code:/var/www/properproject/

@@ -1066,3 +1066,47 @@ form.search button svg {
     color: var(--color-gray);
   }
 }
+
+.badge {
+  --badge-color: var(--color-zinc-600, oklch(44.2% 0.017 285.786));
+
+  display: inline-flex;
+  font-weight: 600;
+  border-radius: var(--radius-xl, 0.75rem);
+  padding: 0.5rem 1rem;
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: fit-content;
+  height: fit-content;
+  line-height: 1;
+  color: var(--badge-color);
+  background: color-mix(in oklab, var(--badge-color) 10%, transparent);
+  border: 1px solid color-mix(in oklab, var(--badge-color) 90%, transparent);
+  cursor: default;
+  user-select: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+}
+a.badge {
+  transition-property: background-color, var(--badge-color);
+  transition-timing-function: var(--default-transition-timing-function, cubic-bezier(0.4, 0, 0.2, 1));
+  transition-duration: var(--default-transition-duration, 150ms);
+}
+a.badge, a.badge:is(:hover,:focus,:active,:visited) {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.badge--info {
+  --badge-color: var(--color-blue-400, oklch(70.7% 0.165 254.624));
+}
+
+.badge>svg:not([class*=size-]) {
+  width: calc(var(--spacing, 0.25rem) * 3);
+  height: calc(var(--spacing, 0.25rem) * 3);
+}
+.badge>svg {
+    pointer-events: none;
+    flex-shrink: 0;
+}

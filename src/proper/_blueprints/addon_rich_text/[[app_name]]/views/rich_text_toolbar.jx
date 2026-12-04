@@ -70,7 +70,7 @@
       </svg>
     </button>
     <div data-dropdown-panel role="dialog" aria-label="Link" hidden>
-      <input type="url" placeholder="Enter a URL…" class="input" id="{{ _get_random_id('lexxy-link-url') }}">
+      <input type="url" placeholder="Enter a URL…" class="input" id="{{ dom_id('lexxy-link-url', random=True) }}">
       <div class="lexxy-editor__toolbar-dropdown-actions">
         <button type="button" class="lexxy-editor__toolbar-button" value="link">Link</button>
         <button type="button" class="lexxy-editor__toolbar-button" value="unlink">Unlink</button>

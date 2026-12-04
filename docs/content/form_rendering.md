@@ -42,7 +42,7 @@ Every form your application renders goes through the framework `<Form>` componen
 You import it the same way you'd import any Jx component:
 
 ```html+jinja
-{#import "form.jx" as Form #}
+{#import "form.jx" #}
 ```
 
 And then use it as a tag:
@@ -268,7 +268,7 @@ This split keeps the field markup in one place while giving you separate pages f
 For `proper g resource Card title:str body:text`, the generator writes `views/card/form.jx`:
 
 ```html+jinja
-{#import "form.jx" as Form #}
+{#import "form.jx" #}
 
 {#js "js/nestedform.js" #}
 
@@ -292,7 +292,7 @@ For `proper g resource Card title:str body:text`, the generator writes `views/ca
 
 Three things to notice:
 
-- `{#import "form.jx" as Form #}` pulls in the framework's `<Form>` component (from `views/form.jx`), which renders the actual `<form>` tag.
+- `{#import "form.jx" #}` pulls in the framework's `<Form>` component (from `views/form.jx`), which renders the actual `<form>` tag.
 - `{#def form, action='', method='post' #}` declares the props this component takes: a Formidable form instance and the URL it submits to.
 - `{{ content }}` is the slot where the page using this component (for example, `new.jx`) drops its submit button.
 
@@ -970,7 +970,7 @@ The field declaration on the form side is where you set server-side limits like 
 `proper install storage` ships a Jx component that wires the two inputs together with drag-and-drop, an existing-attachment preview, and a "Remove" button that toggles `_destroy` for you:
 
 ```html+jinja
-{#import "image_input.jx" as ImageInput #}
+{#import "image_input.jx" #}
 
 <ImageInput field={{ form.cover }} />
 ```

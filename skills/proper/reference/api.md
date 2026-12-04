@@ -90,7 +90,7 @@ Accessed via `current.app` or directly from the app instance.
 | `storage_path`   | `Path`                        | `storage/` folder at the project root (`root_path.parent / "storage"`) |
 | `router`         | `Router`                      | The application router instance                      |
 | `config`         | `DotDict`                     | Configuration values, accessed as attributes         |
-| `catalog`        | `proper.views.Catalog`        | The component catalog (see [jx_catalog.md](jx_catalog.md)) |
+| `catalog`        | `jx.Catalog`                  | The component catalog (see [jx.md](../jx.md#the-catalog)) |
 | `db`             | `dict[str, pw.Database]`      | Dictionary of Peewee database connections            |
 | `queue`          | `Huey`                        | Task queue instance                                  |
 | `cache`          | `BaseCache`                   | Cache backend instance                               |
@@ -131,7 +131,7 @@ Accessed via `current.app` or directly from the app instance.
 | `install_debug_toolbar` | `() -> Toolbar`                                       | Record each request and add the debug toolbar to the HTML pages; for development (see [app.md](../app.md#the-debug-toolbar)) |
 | `attachment_for`   | `(base_model_cls) -> type[_Attachment]`                    | Build an `Attachment` model subclass for the storage addon (memoized per app+base). Its `Reference` attribute is the model of the records that embed each attachment |
 | `has_migrations_pending` | `() -> bool`                                         | Any migration under `db/<name>/` not applied to its database |
-| `lower`            | `() -> None`                                               | Lower the dispatch decisions and compile every view; raises `LoweringError`, and `proper.views.CompileError` outside debug |
+| `lower`            | `() -> None`                                               | Lower the dispatch decisions and compile every view; raises `LoweringError`, and `jx.CompileError` outside debug |
 | `__call__`         | `(environ, start_response) -> Iterable[bytes]`             | The app is a WSGI callable |
 
 

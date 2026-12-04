@@ -1,6 +1,6 @@
 {#css /assets/css/page_toc.css #}
 
-{% if (page.toc | length) > 1 -%}
+{% if (page.toc | len) > 1 -%}
 <nav class="page_toc" id="pagetoc-popover" popover="auto">
   <h4><a href="#">
 		<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" width="36" height="36">

@@ -5,7 +5,6 @@ last_verified: 2026-12-02
 sources:
   - src/proper/cache
   - src/proper/tools/cache.py
-  - src/proper/views
 ---
 
 # Caching

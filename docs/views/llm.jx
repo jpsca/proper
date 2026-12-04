@@ -1,12 +1,10 @@
-{% set pages = site.pages|selectattr("source")|list -%}
-
 # Index
 
-{% for page in pages -%}
+{% for page in site.pages if page.source -%}
 {{ loop.index }}. [{{ page.title|safe }}](#{{ page.id }})
 {% endfor %}
 ---
-{% for page in pages %}
+{% for page in site.pages if page.source %}
 
 {{ page.render_metadata(url=page.url)|safe }}
 

@@ -65,8 +65,8 @@ Argument | Description
 {%- if ds.returns %}
 {{ ds.returns.description | safe }}
 {%- elif ds.many_returns -%}
-{%- for return in ds.many_returns %}
-- **{{ return.return_name }}**: {{ return.description | safe }}
+{%- for item in ds.many_returns %}
+- **{{ item.return_name }}**: {{ item.description | safe }}
 {%- endfor %}
 {% endif %}
 ::::

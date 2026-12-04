@@ -683,7 +683,7 @@ from proper import current, turbo_stream
 To subscribe a page, you don't need to write JavaScript either. Use the `<turbo-stream-channel>` element, which `cable.js` defines:
 
 ```html+jinja {title="views/message/index.jx", hl_lines="3-4"}
-{#import "message.jx" as Message #}
+{#import "message.jx" #}
 
 <turbo-stream-channel channel="ChatChannel" params='{"room_id": 42}'>
 </turbo-stream-channel>
@@ -1089,7 +1089,7 @@ class MessageController(AppController):
 
 ```html+jinja {title="views/message/index.jx"}
 {#def room, messages #}
-{#import "message.jx" as Message #}
+{#import "message.jx" #}
 
 <turbo-stream-channel channel="ChatChannel" params='{"room_id": {{ room.id }}}'>
 </turbo-stream-channel>

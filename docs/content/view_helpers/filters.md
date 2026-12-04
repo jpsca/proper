@@ -5,15 +5,6 @@ description:
 number_headers: true
 ---
 
-# Filters
-
-These are invoked with the pipe (`|`) syntax, for example:
-
-```html+jinja
-{{ "hello" | capitalize }}
-{{ [1, 2, 3]|join('|') }}
-```
-
 ## Text
 
 ### capitalize
@@ -26,15 +17,17 @@ Replace the characters `&`, `<`, `>`, `'`, and `"` in the string with HTML-safe 
 
 If the object has an `__html__` method, it is called and the return value is assumed to already be safe for HTML.
 
+You can also use the alias `e` instead.
+
 ### indent
 
-::: api proper.views.filters.do_indent
+::: api jx.filters.do_indent
 :show_name: false
 :::
 
 ### replace
 
-::: api proper.views.filters.do_replace
+::: api jx.filters.do_replace
 :show_name: false
 :::
 
@@ -59,7 +52,7 @@ Convert a string to title case.
 
 ### tojson
 
-::: api proper.views.filters.do_tojson
+::: api jx.filters.do_tojson
 :show_name: false
 :::
 
@@ -69,7 +62,7 @@ Trim leading and trailing characters from a string.
 
 ### truncate
 
-::: api proper.views.filters.do_truncate
+::: api jx.filters.do_truncate
 :show_name: false
 :::
 
@@ -91,7 +84,7 @@ Count the number of words in a string.
 
 ### wordwrap
 
-::: api proper.views.filters.do_wordwrap
+::: api jx.filters.do_wordwrap
 :show_name: false
 :::
 
@@ -105,43 +98,43 @@ Return the absolute value of the argument.
 
 ### float
 
-::: api proper.views.filters.do_float
+::: api jx.filters.do_float
 :show_name: false
 :::
 
 ### int
 
-::: api proper.views.filters.do_int
+::: api jx.filters.do_int
 :show_name: false
 :::
 
 ### max
 
-::: api proper.views.filters.do_max
+::: api jx.filters.do_max
 :show_name: false
 :::
 
 ### min
 
-::: api proper.views.filters.do_min
+::: api jx.filters.do_min
 :show_name: false
 :::
 
 ### round
 
-::: api proper.views.filters.do_round
+::: api jx.filters.do_round
 :show_name: false
 :::
 
 ### range
 
-::: api proper.views.filters.do_range
+::: api jx.filters.do_range
 :show_name: false
 :::
 
 ### sum
 
-::: api proper.views.filters.do_sum
+::: api jx.filters.do_sum
 :show_name: false
 :::
 
@@ -151,25 +144,25 @@ Return the absolute value of the argument.
 
 ### attr
 
-::: api proper.views.filters.do_attr
+::: api jx.filters.do_attr
 :show_name: false
 :::
 
 ### batch
 
-::: api proper.views.filters.do_batch
+::: api jx.filters.do_batch
 :show_name: false
 :::
 
 ### default
 
-::: api proper.views.filters.do_default
+::: api jx.filters.do_default
 :show_name: false
 :::
 
 ### dictsort
 
-::: api proper.views.filters.do_dictsort
+::: api jx.filters.do_dictsort
 :show_name: false
 :::
 
@@ -188,19 +181,19 @@ Return the first item of the given iterable, or `None` if it is empty.
 
 ### groupby
 
-::: api proper.views.filters.do_groupby
+::: api jx.filters.do_groupby
 :show_name: false
 :::
 
 ### join
 
-::: api proper.views.filters.do_join
+::: api jx.filters.do_join
 :show_name: false
 :::
 
 ### last
 
-::: api proper.views.filters.do_last
+::: api jx.filters.do_last
 :show_name: false
 :::
 
@@ -210,7 +203,7 @@ Return the length of the given value.
 
 ### list
 
-::: api proper.views.filters.do_list
+::: api jx.filters.do_list
 :show_name: false
 :::
 
@@ -246,25 +239,24 @@ Reverse an iterable.
 
 ### slice
 
-::: api proper.views.filters.do_slice
+::: api jx.filters.do_slice
 :show_name: false
 :::
 
 ### sort
 
-::: api proper.views.filters.do_sort
+::: api jx.filters.do_sort
 :show_name: false
 :::
 
 ### unique
 
-::: api proper.views.filters.do_unique
+::: api jx.filters.do_unique
 :show_name: false
 :::
 
 ### zip
 
-::: api proper.views.filters.do_zip
+::: api jx.filters.do_zip
 :show_name: false
 :::
-

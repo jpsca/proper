@@ -52,8 +52,7 @@ def hello_app(environ, start_response):
 @pytest.fixture()
 def app(tmp_path, monkeypatch):
     """An app of an empty package. `App` adds the `views` folder next to the
-    module that creates it, and `proper run` compiles the views: the app of
-    `tests/conftest.py` would compile the fixtures in `tests/views`."""
+    module that creates it, and `proper run` compiles the views."""
     (tmp_path / "runapp").mkdir()
     (tmp_path / "runapp" / "__init__.py").write_text("")
     monkeypatch.syspath_prepend(str(tmp_path))

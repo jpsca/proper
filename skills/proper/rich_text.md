@@ -170,8 +170,8 @@ Edit `rich_text_attachment.jx` to customise rendering — e.g. videos via `<vide
 The blueprint installs `views/rich_text_editor.jx`. Use it in your form view:
 
 ```html+jinja
-{#import "form.jx" as Form #}
-{#import "rich_text_editor.jx" as RichTextEditor #}
+{#import "form.jx" #}
+{#import "rich_text_editor.jx" #}
 
 <Form method="post" action={{ action }}>
   <div class="field">

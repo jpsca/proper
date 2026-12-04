@@ -1,6 +1,8 @@
 import typing as t
 from pathlib import Path
 
+from jx import dom_id
+
 from . import formatters
 from .dicts import CIMultiDict, DotDict, MultiDict
 from .fileops import copy_file
@@ -8,7 +10,6 @@ from .html import (
     csp_hash,
     csp_meta_tag,
     csp_nonce,
-    dom_id,
     importmap_json,
     render_importmap,
 )

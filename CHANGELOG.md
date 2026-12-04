@@ -2,6 +2,39 @@
 
 All notable changes to Proper are documented in this file.
 
+## 0.55.0
+
+### Changed
+
+- Jx is a library again: Proper depends on `jx` (1.0 or later) instead of
+  having its own copy in `proper.views`, which is gone. Change
+  `from proper.views import ...` to `from jx import ...`
+  (`proper.views.filters` is `jx.filters`). The compiler, `jxc`, comes
+  with Jx too. The views an app compiled before are compiled again when it
+  starts; if it compiles them when it is built, with `proper jx compile`,
+  build it again.
+- A filter that doesn't exist is an error when the views are compiled,
+  `No filter named ...`, instead of when the view is rendered. Add your
+  filters with `app.catalog.add_filters()` before the app compiles its
+  views.
+- A word reserved by Python (`class`, `return`, `lambda`...) can't be the
+  name of a variable in a view: `{% set class = "big" %}` is a compile
+  error.
+- `_get_random_id("name")` is gone from the views: write
+  `dom_id("name", random=True)`.
+- `dom_id` is the one of Jx. It gives the same ids as before, and also:
+  `random=True` adds a random text at the end, a whole number is used as
+  it is (`dom_id("row", 3)` is `row_3`), and an object without `_pk` gives
+  its `pk` or its `id`.
+
+### Added
+
+- An import names the tag of the component from its file:
+  `{#import "file_input.jx" #}` gives you `<FileInput>`. `as Name` is only
+  needed to use another name, like `{#import "layouts/app.jx" as Layout #}`.
+- `d` is short for the `default` filter.
+- The `jx` command, from Jx: `jx check`, `jx info` and `jx parse`.
+
 ## 0.54.0
 
 ### Added

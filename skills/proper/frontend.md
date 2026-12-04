@@ -28,7 +28,7 @@ Proper uses Jx components for templates (compiled to Python functions by Proper)
 
 ## Templates
 
-Templates are Jx components — files with Jinja's syntax, explicit prop declarations and an HTML-like call syntax. Most Jinja syntax works (`if`, `for`, `set`, filters, macros); tests (`x is odd`), `include`, `extends`, `block`, `with`, `call`, `autoescape`, block-form `set` and `namespace()` don't — components and layouts replace them. See [jx.md](jx.md).
+Templates are Jx components — files with Jinja's syntax, explicit prop declarations and an HTML-like call syntax. Most Jinja syntax works (`if`, `for`, `set`, filters, macros); tests (`x is odd`), `include`, `extends`, `block`, `with`, `call`, `autoescape`, block-form `set` and `namespace()` don't — components and layouts replace them. The language is in the `jx` skill; what Proper adds to it is in [jx.md](jx.md).
 
 ### Directory structure
 
@@ -82,7 +82,7 @@ The Jx catalog exposes several globals in every template:
 | `url_for()`         | Generate URLs for named routes                   |
 | `url_is()`          | Check if the current URL matches a route         |
 | `url_startswith()`  | Check if the current URL starts with a prefix    |
-| `dom_id`            | Generate a stable id for an object, suitable for use in HTML element ids. |
+| `dom_id`            | Generate a stable id for an object, suitable for use in HTML element ids. `dom_id("input", random=True)` ends with a random text, for an id nobody else has to know. |
 | `stream`/`turbo_stream` | Generates a `<turbo-stream>` tag, See [turbo.md](turbo.md) |
 | `frame`/`turbo_frame`   | Generates a `<turbo-frame>` tag, See [turbo.md](turbo.md) |
 | `render_importmap()`| Renders the `<script type="importmap">` tag (see [Import Maps](#import-maps)) |
@@ -91,7 +91,7 @@ The Jx catalog exposes several globals in every template:
 | `_`, `format_date`, `format_currency`, `format_decimal`, ... | i18n and Babel formatting helpers, always registered (see [i18n.md](i18n.md)) |
 | `assets`            | Asset collector, added by the view compiler to every top-level render: `collect_css()`, `collect_js()` (see [Component Assets](#component-assets)). Its `render_css()`/`render_js()` emit the declared paths as-is, without `url_for`, so in Proper use the `collect_*` loops |
 
-`app` is a template global too, the same object as `current.app`. `truncate` is a filter, not a global: `{{ text | truncate(80) }}` ([jx.md](jx.md)). Flash messages live on the request: `current.request.flashes` returns a list of `(type, message)` tuples.
+`app` is a template global too, the same object as `current.app`. `truncate` is a filter, not a global: `{{ text | truncate(80) }}`. Flash messages live on the request: `current.request.flashes` returns a list of `(type, message)` tuples.
 
 ### Implicit rendering
 
@@ -203,8 +203,8 @@ Pages can override any slot:
 Compose layouts by wrapping one inside another:
 
 ```html+jinja
-{#import "layouts/base.jx" as Base #}
-{#import "sidebar.jx" as Sidebar #}
+{#import "layouts/base.jx" #}
+{#import "sidebar.jx" #}
 {#def title='' #}
 
 <Base title={{ title }}>
@@ -267,7 +267,7 @@ In the layout, `assets.collect_css()` and `assets.collect_js()` return the paths
 {% endfor -%}
 ```
 
-See [jx.md](jx.md) for details on declaring assets in components.
+See [jx.md](jx.md#assets-and-javascript) for the paths a component can declare.
 
 
 ## Tailwind CSS

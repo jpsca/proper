@@ -2,9 +2,10 @@ import re
 import types
 import typing as t
 
+from jx import CompileError
+
 from ..compile import compile_views, plan_for
 from ..compile.dispatch import LoweringError, validate
-from ..views import CompileError
 from .problem import ERROR, WARNING, Problem, handler_class, relpath, where
 
 

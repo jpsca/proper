@@ -2,8 +2,8 @@
 name: proper
 description: Use when building features, adding resources, writing controllers/models/forms/views, or working with addons (auth, storage, i18n, channels) in a Proper web framework application. Also use when the user asks about Proper framework conventions or patterns.
 user-invocable: false
-proper_version: 0.54.0
-last_verified: 2026-11-30
+proper_version: 0.55.0
+last_verified: 2026-12-04
 sources:
   - src/proper/generators
   - blueprint/tests
@@ -89,7 +89,8 @@ Core:
 | Model mixins, `@scope` queries, signals, signed tokens for a record | [models_advanced.md](models_advanced.md) | — |
 | Database config, migrations, seeds | [migrations.md](migrations.md) | `proper db create "..."`, `proper db migrate`, `proper db seed` |
 | Customize forms / validation | [forms.md](forms.md) | — |
-| Build Jx components | [jx.md](jx.md) | — |
+| Build Jx components: the syntax, props, slots, `attrs`, filters | the `jx` skill | — |
+| What Proper adds to Jx: `app.catalog`, its globals, filters and block tags, asset URLs | [jx.md](jx.md) | `proper jx compile` |
 | Layouts, import maps, Stimulus controllers, the `flashes.jx` component | [frontend.md](frontend.md) | — |
 | Turbo Drive, Frames, Streams (live UI, frame navigation, stream responses) | [turbo.md](turbo.md) | — |
 | Write or fix tests | [testing.md](testing.md) | `uv run pytest` |
@@ -117,7 +118,6 @@ Reference (exact names only):
 | Every attribute and method of `Controller`, `App`, `Request`, `Response`; units; `DotDict`/`MultiDict` | [reference/api.md](reference/api.md) |
 | Every `proper.status` constant | [reference/status_codes.md](reference/status_codes.md) |
 | Every option of every form field (`AttachmentField`, `NestedForms`, ...) | [reference/form_fields.md](reference/form_fields.md) |
-| The Jx `Catalog` class: globals, filters, block tags, `render()` | [reference/jx_catalog.md](reference/jx_catalog.md) |
 | The JSON frames between `cable.js` and the cable | [reference/cable_protocol.md](reference/cable_protocol.md) |
 
 ## Standard Workflow

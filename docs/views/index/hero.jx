@@ -34,6 +34,14 @@
         pleasure for humans to review.
       </p>
 
+      <p>
+        <a
+          href="https://github.com/jpsca/proper/releases/tag/{{ site.version }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="badge"
+        >Proper v{{ site.version }}</a>
+      </p>
 
       <div class="hero-actions">
         <a class="cta-primary" href="/docs/getting_started/">

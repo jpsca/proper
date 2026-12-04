@@ -9,8 +9,9 @@ import mimetypes
 import typing as t
 from collections.abc import Iterable, Iterator, Sequence
 
+from jx import ComponentNotFoundError
+
 from ..core.request.headers import parse_accept
-from ..views import ComponentNotFoundError
 
 
 __all__ = (

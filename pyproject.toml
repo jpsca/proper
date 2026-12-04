@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "proper"
-version = "0.54.0"
+version = "0.55.0"
 description = "Opinionated and batteries-included Python web framework"
 authors = [
     {name = "Juan Pablo Scaletti", email = "juanpablo@jpscaletti.com"},
@@ -29,6 +29,7 @@ dependencies = [
     "huey >= 3.4,<4",
     "inflection >= 0.5.1",
     "isort ~= 5.0",
+    "jx>=1.0.0",
     "markupsafe >= 2.0",
     "peewee >= 4.5.1,<5",
     "proper-cli >= 2.1.0",
@@ -73,7 +74,7 @@ test = [
     "passlib~=1.7",
 ]
 docs = [
-    "writeadoc>=0.28.0",
+    "writeadoc>=0.30.0",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -82,9 +83,6 @@ exclude = [
     "**/__pycache__",
     "*.pyc",
     "*.pyo",
-    # built for this machine by `make native`; the wheel gets the one its
-    # build compiles (hatch_build.py)
-    "src/proper/_native/jxc",
 ]
 
 # Compiles src/proper/_native/ with Free Pascal (libproper_native.so)
@@ -99,7 +97,6 @@ exclude = [
     "**/__pycache__",
     "*.pyc",
     "*.pyo",
-    "src/proper/_native/jxc",
 ]
 
 [tool.coverage.run]

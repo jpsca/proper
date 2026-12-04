@@ -1,6 +1,6 @@
 {#import "layouts/auth.jx" as Layout #}
-{#import "password.jx" as Password #}
-{#import "form.jx" as Form #}
+{#import "password.jx" #}
+{#import "form.jx" #}
 
 {#def form #}
 

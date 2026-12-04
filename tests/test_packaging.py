@@ -91,6 +91,6 @@ def test_the_native_library_is_packed(wheel_members):
     assert "proper/_native/proper_native.h" in wheel_members
 
 
-def test_the_views_compiler_is_packed(wheel_members):
-    assert "proper/_native/jxc" in wheel_members
-    assert "proper/_native/views/jxc.lpr" in wheel_members
+def test_the_views_compiler_is_not_packed(wheel_members):
+    """It comes with Jx, a dependency."""
+    assert not [name for name in wheel_members if "jxc" in name]

@@ -5,6 +5,8 @@
 - `python docs.py build` to build the documentation for deployment.
 
 """
+from importlib.metadata import version
+
 from writeadoc import Docs
 
 
@@ -14,6 +16,7 @@ site = {
     "base_url": "https://properproject.org",
     "lang": "en",
     "source_code": "https://github.com/jpsca/proper/",
+    "version": version("proper"),
 }
 
 pages = [

@@ -1,5 +1,5 @@
-{#import "nav.jx" as Nav #}
-{#import "flashes.jx" as Flashes #}
+{#import "nav.jx" #}
+{#import "flashes.jx" #}
 {#import "./base.jx" as Layout #}
 
 <Layout attrs={{attrs}}>

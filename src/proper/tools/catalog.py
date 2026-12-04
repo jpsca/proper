@@ -1,7 +1,8 @@
 import typing as t
 from functools import partial
 
-from .. import views
+import jx
+
 from ..global_context import current
 from ..helpers import csp_meta_tag, csp_nonce, dom_id, render_importmap
 from ..turbo import turbo_frame, turbo_stream
@@ -28,7 +29,7 @@ def setup(app):
     # The views are compiled to Python modules in `COMPILED_PATH`, one folder
     # per folder of views (`_compiled/views/...`). With DEBUG, a view that
     # changes is compiled again when rendered.
-    app.catalog = views.Catalog(
+    app.catalog = jx.Catalog(
         auto_reload=app.config.DEBUG,
         output=app.root_path.parent / app.config.COMPILED_PATH,
         tags={**TURBO_TAGS, **(app.config.get("TEMPLATE_TAGS") or {})},

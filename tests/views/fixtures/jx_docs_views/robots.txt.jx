@@ -1,5 +1,0 @@
-User-Agent: *
-Allow: /
-Allow: /humans.txt
-Disallow: /search/
-Sitemap: {{ site.base_url }}/sitemap.xml

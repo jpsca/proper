@@ -5,7 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..views.debug import _find_entry
+from jx.debug import _find_entry
+
 from .problem import ERROR, Problem, relpath
 
 

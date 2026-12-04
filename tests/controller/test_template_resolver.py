@@ -1,4 +1,5 @@
 import pytest
+from jx import ComponentNotFoundError
 
 from proper.controller import template_resolver
 from proper.controller.template_resolver import (
@@ -8,7 +9,6 @@ from proper.controller.template_resolver import (
     iter_candidates,
 )
 from proper.core.request.headers import parse_accept
-from proper.views import ComponentNotFoundError
 
 
 class FakeCatalog:
