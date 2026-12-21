@@ -12,7 +12,7 @@
   "url": "{{ site.base_url }}{{ page.url }}",
   "image": "{{ image }}",
   "datePublished": "{{ page.meta.get('date', _now.strftime('%Y-%m-%d')) }}"
-	"keywords": "{{ page.meta.get('keywords', '') | join(', ') | striptags }}"
+	"keywords": "{{ page.meta.get('keywords', []) | join(', ') | striptags }}"
 }
 </script>
 
@@ -35,3 +35,6 @@
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:image" content="{{ image }}" />
 <meta name="twitter:image:alt" content="{{ site_name }}" />
+
+<script defer data-domain="properproject.org" src="https://watcher.scaletti.dev/js/script.outbound-links.js"></script>
+<script>window.plausible = window.plausible || function() { (window.plausible.q = window.plausible.q || []).push(arguments) }</script>

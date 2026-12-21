@@ -27,8 +27,6 @@
 {%- if site.lang != "en" %}
 <script src="/assets/js/lunr.{{ site.lang }}.min.js"></script>
 {%- endif %}
-<script defer data-domain="properproject.org" src="https://watcher.scaletti.dev/js/script.outbound-links.js"></script>
-<script>window.plausible = window.plausible || function() { (window.plausible.q = window.plausible.q || []).push(arguments) }</script>
 </head>
 
 <body class="page-{{ page.id }}{% if sidebar %} has-sidebar{% endif %} no-js" id="top">
